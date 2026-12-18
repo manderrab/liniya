@@ -2,351 +2,345 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Линия: голосовой звонок до 3 человек</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07050f">
+<title>Линия: голосовые звонки</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{
-  --paper:#e8edf1; --card:#f6f8fa; --ink:#15202b; --muted:#5d6b78;
-  --line:#c9d3dc; --signal:#2748e8; --live:#12a463; --danger:#d03b32;
-  font-family:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-}
+:root{--bg:#07050f;--ink:#ece8ff;--mut:#8d86a8;--pur:#8b6cff;--pur2:#b9a4ff;--glass:rgba(255,255,255,.045);--bd:rgba(150,120,255,.2);--red:#e0284f;--grn:#38d97a;font-family:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--paper);color:var(--ink);display:flex;flex-direction:column;min-height:100%}
+body{background:var(--bg);color:var(--ink);min-height:100%;display:flex;flex-direction:column;overflow-x:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60% 45% at 85% 0%,rgba(110,70,255,.35),transparent 70%),radial-gradient(70% 50% at 0% 100%,rgba(90,50,220,.3),transparent 70%)}
 button,input{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
-.wrap{width:100%;max-width:760px;margin:0 auto;padding:24px 20px;flex:1;display:flex;flex-direction:column}
-.brand{font-weight:800;font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
-.brand i{width:22px;height:22px;border-radius:50%;border:3px solid var(--ink);position:relative;display:inline-block}
-.brand i::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--signal)}
+:focus-visible{outline:2px solid var(--pur2);outline-offset:3px}
 .hidden{display:none!important}
-
-/* Вход */
-.lobby{margin:auto 0;padding:32px 0}
-.lobby h1{font-size:clamp(34px,7vw,56px);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0 0 14px;max-width:14ch}
-.lobby p{color:var(--muted);font-size:18px;line-height:1.5;margin:0 0 28px;max-width:46ch}
-.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;max-width:340px}
-.field label{font-weight:500;font-size:15px}
-.field input{padding:14px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:17px}
-.btn{border:0;border-radius:12px;padding:15px 22px;font-weight:700;font-size:17px;cursor:pointer;background:var(--signal);color:#fff}
-.btn:hover{background:#1f3bc4}
-.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-.btn.ghost:hover{background:var(--card)}
-.note{margin-top:18px;color:var(--muted);font-size:15px;min-height:1.4em}
-.note.err{color:var(--danger)}
-
-/* Комната */
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.count{color:var(--muted);font-size:15px}
-.stage{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-content:center;padding:32px 0}
-.slot{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:28px 12px 20px;display:flex;flex-direction:column;align-items:center;gap:16px;min-width:0}
-.slot.empty{background:transparent;border-style:dashed;color:var(--muted)}
-.avatar{--lvl:0;width:96px;height:96px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:36px;font-weight:700;position:relative}
-.avatar::before{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--live);opacity:calc(var(--lvl));transform:scale(calc(.92 + var(--lvl)*.16))}
-.slot.muted .avatar{background:var(--muted)}
-.empty .avatar{background:transparent;border:2px dashed var(--line);color:var(--line)}
-.empty .avatar::before{display:none}
-.who{font-weight:700;font-size:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.state{font-size:14px;color:var(--muted)}
-.slot.speaking .state{color:var(--live);font-weight:500}
-.bar{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding-bottom:8px}
-.bar .btn{min-width:150px}
-.btn.mute-on{background:var(--danger)}
-.btn.leave{background:var(--ink)}
-.btn.leave:hover{background:#000}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand{display:flex;align-items:center;gap:10px;font-family:Unbounded,sans-serif;font-weight:500;font-size:15px;letter-spacing:.12em}
+.brand svg{width:26px;height:26px}
+.wrap{width:100%;max-width:880px;margin:0 auto;padding:22px 20px;flex:1;display:flex;flex-direction:column}
+/* вход */
+.lobby{margin:auto 0;max-width:440px;padding:28px 0}
+.lobby h1{font-family:Unbounded,sans-serif;font-weight:700;font-size:clamp(44px,12vw,72px);line-height:1;margin:44px 0 12px;background:linear-gradient(120deg,#fff,var(--pur2) 60%,var(--pur));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lobby p{color:var(--mut);font-size:19px;margin:0 0 30px}
+.pill{display:flex;align-items:center;gap:12px;height:56px;padding:0 20px;border-radius:30px;background:var(--glass);border:1px solid var(--bd);color:var(--mut);margin-bottom:14px}
+.pill input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font-size:17px}
+.go{width:100%;height:58px;border:0;border-radius:30px;font-weight:700;font-size:18px;cursor:pointer;background:linear-gradient(90deg,#7a56ff,#9a7cff);color:#fff;box-shadow:0 8px 30px rgba(120,86,255,.4)}
+.go:hover{filter:brightness(1.1)}
+.note{min-height:1.5em;margin-top:14px;color:var(--mut);font-size:15px}
+.note.err{color:#ff7d95}
+.foot{margin-top:40px;color:var(--mut);font-size:13px;display:flex;align-items:center;gap:12px}
+.foot::before{content:"";width:48px;height:1px;background:var(--bd)}
+/* комната */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chip{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:20px;background:var(--glass);border:1px solid var(--bd);font-size:14px;color:var(--mut)}
+.stage{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:center;padding:28px 0}
+.slot{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;text-align:center}
+.av{--lvl:0;position:relative;width:min(100%,150px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-family:Unbounded,sans-serif;font-weight:700;font-size:clamp(26px,8vw,48px);color:#fff;border:2px solid rgba(255,255,255,.18);box-shadow:0 0 calc(var(--lvl)*46px) rgba(139,108,255,calc(var(--lvl)*1.4));outline:3px solid rgba(139,108,255,calc(var(--lvl)*1.2));outline-offset:4px}
+.slot.empty .av{background:transparent!important;border:2px dashed var(--bd);color:var(--bd);box-shadow:none;outline:0}
+.bd{position:absolute;right:2%;bottom:2%;width:32%;max-width:36px;aspect-ratio:1;border-radius:50%;background:var(--pur);display:none;place-items:center;border:2px solid var(--bg)}
+.bd svg{width:60%;height:60%}
+.slot.speaking .bd,.slot.muted .bd{display:grid}
+.slot.muted .bd{background:var(--red)}
+.slot.muted .av{filter:saturate(.4) brightness(.75)}
+.nm{display:flex;align-items:center;gap:6px;max-width:100%;font-weight:700;font-size:16px}
+.who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--grn)}
+.slot[data-s=connecting] .dot{background:#f0b429}.slot[data-s=failed] .dot{background:var(--red)}
+.slot.empty .dot,.slot.empty .vol{display:none}
+.crown{font-size:12px;color:var(--pur2);font-weight:500;margin-top:-6px}
+.st{font-size:13px;color:var(--mut);min-height:1.2em}
+.slot.speaking .st{color:var(--grn)}
+.vol{width:100%;max-width:150px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
+.vol input{width:100%;accent-color:var(--pur);margin:0}
+.vol.boost output{color:#f0b429}
+.kick{background:none;border:1px solid var(--bd);border-radius:14px;color:#ff8da3;font-size:12px;padding:5px 10px;cursor:pointer}
+.kick:hover{background:rgba(224,40,79,.12)}
+.bar{display:flex;justify-content:center;align-items:flex-start;gap:clamp(14px,5vw,34px);padding:6px 0 10px}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;cursor:pointer;color:var(--mut);font-size:13px;min-width:64px}
+.rb{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--bd);color:var(--ink)}
+.ctl:hover .rb{background:rgba(255,255,255,.09)}
+.ctl.on .rb{background:rgba(224,40,79,.18);border-color:var(--red);color:#ff7d95}
+.hang .rb{width:68px;height:68px;margin-top:-5px;border:0;color:#fff;background:radial-gradient(circle at 30% 25%,#ff5a7a,#c61a3f);box-shadow:0 0 34px rgba(224,40,79,.5)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (max-width:620px){
-  .stage{grid-template-columns:1fr;gap:10px;padding:20px 0}
-  .slot{flex-direction:row;padding:14px 16px;gap:14px;text-align:left;border-radius:18px}
-  .avatar{width:56px;height:56px;font-size:22px;flex:none}
-  .avatar::before{inset:-5px;border-width:2px}
-  .slot .meta{min-width:0}
-  .bar .btn{flex:1;min-width:0}
-}
-@media (prefers-reduced-motion:no-preference){
-  .avatar::before{transition:opacity .08s linear,transform .08s linear}
-}
+@media(max-width:520px){.stage{gap:6px}.nm{font-size:14px}.kick{font-size:11px;padding:4px 8px}}
+@media(prefers-reduced-motion:no-preference){.av{transition:box-shadow .08s linear,outline-color .08s linear}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+<symbol id="micoff" viewBox="0 0 24 24"><path d="M15 9.3V5a3 3 0 0 0-5.9-.7M9 9v3a3 3 0 0 0 5.1 2.1"/><path d="M19 10v2a7 7 0 0 1-.9 3.4M5 10v2a7 7 0 0 0 11.7 5.2M12 19v3M2 2l20 20"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M3.5 14.5c5-5 12-5 17 0l-2.2 2.2a1.5 1.5 0 0 1-1.7.3l-2.4-1.2a1.5 1.5 0 0 1-.8-1.4V13a8 8 0 0 0-3.8 0v1.4a1.5 1.5 0 0 1-.8 1.4l-2.4 1.2a1.5 1.5 0 0 1-1.7-.3z"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="logo" viewBox="0 0 28 28"><g fill="#8b6cff"><rect x="2" y="11" width="2.6" height="6" rx="1.3"/><rect x="7" y="7" width="2.6" height="14" rx="1.3"/><rect x="12" y="3" width="2.6" height="22" rx="1.3"/><rect x="17" y="8" width="2.6" height="12" rx="1.3"/><rect x="22" y="11" width="2.6" height="6" rx="1.3"/></g></symbol>
+</defs></svg>
 <div class="wrap">
-
   <section id="lobby" class="lobby">
-    <div class="brand" style="margin-bottom:40px"><i></i>Линия</div>
-    <h1 id="lobbyTitle">Голосовой звонок до трёх человек</h1>
-    <p id="lobbyText">Создайте комнату, отправьте ссылку друзьям, и вы сразу сможете разговаривать. Регистрация не нужна.</p>
-    <div class="field">
-      <label for="name">Ваше имя</label>
-      <input id="name" maxlength="24" autocomplete="nickname" placeholder="Например, Аня">
-    </div>
-    <button class="btn" id="goBtn">Создать комнату</button>
+    <div class="brand"><svg><use href="#logo"/></svg>ЛИНИЯ</div>
+    <h1>ЛИНИЯ</h1>
+    <p id="lt">Голосовые звонки. Просто.</p>
+    <label class="pill"><svg class="i"><use href="#user"/></svg><span class="sr">Ваше имя</span><input id="name" maxlength="24" autocomplete="nickname" placeholder="Твой ник"></label>
+    <button class="go" id="goBtn"><span id="goTxt">Создать комнату</span> →</button>
     <div class="note" id="note" role="status"></div>
+    <div class="foot">Линия: ближе, чем кажется.</div>
   </section>
-
-  <section id="room" class="hidden" style="display:flex;flex-direction:column;flex:1">
+  <section id="room" class="hidden" style="flex:1;flex-direction:column">
     <div class="top">
-      <div class="brand"><i></i>Линия</div>
-      <div class="count" id="count"></div>
+      <div class="brand"><svg><use href="#logo"/></svg>ЛИНИЯ</div>
+      <div class="chip"><svg class="i" style="width:18px;height:18px"><use href="#user"/></svg><span id="count"></span></div>
     </div>
     <div class="stage" id="stage"></div>
     <div class="bar">
-      <button class="btn" id="muteBtn">Выключить микрофон</button>
-      <button class="btn ghost" id="copyBtn">Скопировать ссылку</button>
-      <button class="btn leave" id="leaveBtn">Выйти</button>
+      <button class="ctl" id="muteBtn"><span class="rb"><svg class="i"><use href="#mic"/></svg></span><span id="muteTxt">Микрофон</span></button>
+      <button class="ctl" id="copyBtn"><span class="rb"><svg class="i"><use href="#link"/></svg></span>Пригласить</button>
+      <button class="ctl hang" id="leaveBtn"><span class="rb"><svg class="i" style="width:28px;height:28px"><use href="#phone"/></svg></span>Выйти</button>
     </div>
     <div class="note" id="roomNote" role="status" style="text-align:center"></div>
   </section>
-
 </div>
 <div id="audios"></div>
-
 <script>
 (() => {
-  const MAX = 3;
-  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-  const $ = (id) => document.getElementById(id);
-
-  const roomMatch = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})$/);
-  const roomId = roomMatch ? roomMatch[1] : null;
-
-  const lobby = $('lobby'), roomEl = $('room'), note = $('note'), nameInput = $('name');
-  nameInput.value = localStorage.getItem('liniya-name') || '';
-
-  if (roomId) {
-    $('lobbyTitle').textContent = 'Вас пригласили в звонок';
-    $('lobbyText').textContent = 'Введите имя и войдите. Браузер попросит разрешение на микрофон.';
-    $('goBtn').textContent = 'Войти в звонок';
-  }
-
-  function setNote(el, text, isErr) { el.textContent = text || ''; el.classList.toggle('err', !!isErr); }
-
-  function newRoomId() {
-    const a = 'abcdefghjkmnpqrstuvwxyz23456789';
-    let s = '';
-    const r = crypto.getRandomValues(new Uint8Array(8));
-    for (const x of r) s += a[x % a.length];
-    return s;
-  }
+  const MAX = 3, $ = (id) => document.getElementById(id);
+  let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  const rm = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})$/), roomId = rm ? rm[1] : null;
+  const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+  let clientId = null;
+  try { clientId = sessionStorage.getItem('liniya-cid'); } catch (e) {}
+  if (!clientId) { clientId = rnd(24); try { sessionStorage.setItem('liniya-cid', clientId); } catch (e) {} }
+  const lobby = $('lobby'), roomEl = $('room'), note = $('note'), nameIn = $('name'), stage = $('stage');
+  try { nameIn.value = localStorage.getItem('liniya-name') || ''; } catch (e) {}
+  if (roomId) { $('lt').textContent = 'Вас позвали в звонок'; $('goTxt').textContent = 'Подключиться'; }
+  const setNote = (el, t, err) => { el.textContent = t || ''; el.classList.toggle('err', !!err); };
+  const icon = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
 
   $('goBtn').addEventListener('click', () => {
-    const name = nameInput.value.trim();
-    if (!name) { setNote(note, 'Введите имя, чтобы другие видели, кто говорит.', true); nameInput.focus(); return; }
-    localStorage.setItem('liniya-name', name);
-    if (!roomId) { location.href = '/r/' + newRoomId(); return; }
+    const name = nameIn.value.trim();
+    if (!name) { setNote(note, 'Введите ник, чтобы другие видели, кто говорит.', true); nameIn.focus(); return; }
+    try { localStorage.setItem('liniya-name', name); } catch (e) {}
+    if (!roomId) { location.href = '/r/' + rnd(8); return; }
     join(name);
   });
-  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('goBtn').click(); });
+  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('goBtn').click(); });
 
-  // ---------- Состояние звонка ----------
-  let ws, myId, myName, localStream, audioCtx;
-  let muted = false;
-  const peers = new Map(); // id -> { name, pc, stream, meter }
-  let selfMeter = null;
+  let ws, myId, myName, localStream, audioCtx, hostId = null, muted = false, selfMeter = null, wl = null, keepEl = null;
+  const peers = new Map();
+
+  // ---------- фон: экран не гаснет, звонок виден в уведомлениях ----------
+  function silence() {
+    const n = 8000, b = new ArrayBuffer(44 + n), v = new DataView(b);
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true);
+    v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); new Uint8Array(b, 44).fill(128);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  async function lock() { try { if (navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
+  function setupBackground() {
+    keepEl = new Audio(silence()); keepEl.loop = true; keepEl.play().catch(() => {});
+    lock();
+    const ms = navigator.mediaSession;
+    if (ms) {
+      try { ms.metadata = new MediaMetadata({ title: 'Звонок в «Линии»', artist: myName, artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }); ms.playbackState = 'playing'; } catch (e) {}
+      try { ms.setActionHandler('hangup', leave); } catch (e) {}
+      try { ms.setActionHandler('togglemicrophone', toggleMute); } catch (e) {}
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && myId) lock();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+  function beep(f) {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+    o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + .3);
+  }
 
   async function join(name) {
     myName = name;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume();
+    setupBackground();
     setNote(note, 'Включаем микрофон…');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setNote(note, 'Браузер не даёт доступ к микрофону. Откройте сайт по https и в современном браузере.', true);
-      return;
-    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setNote(note, 'Браузер не даёт доступ к микрофону. Откройте сайт по https в современном браузере.', true); return; }
     try {
-      localStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false
-      });
-    } catch (e) {
-      setNote(note, 'Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true);
-      return;
-    }
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    audioCtx.resume();
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    } catch (e) { setNote(note, 'Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
     selfMeter = makeMeter(localStream);
-
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room: roomId, name }));
+    try { const j = await (await fetch('/ice', { cache: 'no-store' })).json(); if (j && j.iceServers) ICE = { iceServers: j.iceServers }; } catch (e) {}
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room: roomId, name, clientId }));
     ws.onmessage = (ev) => onMessage(JSON.parse(ev.data));
-    ws.onclose = () => { if (myId) { setNote($('roomNote'), 'Соединение с сервером потеряно. Обновите страницу, чтобы войти снова.', true); } };
+    ws.onclose = () => { if (myId) setNote($('roomNote'), 'Соединение с сервером потеряно. Обновите страницу, чтобы войти снова.', true); };
     ws.onerror = () => setNote(note, 'Не удалось подключиться к серверу.', true);
   }
 
-  function showRoom() {
-    lobby.classList.add('hidden');
-    roomEl.classList.remove('hidden');
-    render();
-  }
-
   async function onMessage(m) {
-    if (m.type === 'full') {
-      stopLocal();
-      setNote(note, 'В этой комнате уже трое. Попросите создать новую.', true);
-      ws.close();
-    } else if (m.type === 'error') {
-      stopLocal();
-      setNote(note, 'Неверная ссылка на комнату.', true);
-    } else if (m.type === 'joined') {
-      myId = m.id;
-      showRoom();
-      // Новый участник звонит всем, кто уже в комнате
-      for (const p of m.peers) { const peer = addPeer(p.id, p.name); await callPeer(p.id, peer); }
+    if (m.type === 'full') { endCall('В этой комнате уже трое. Попросите создать новую.', true); }
+    else if (m.type === 'error') { endCall('Неверная ссылка на комнату.', true); }
+    else if (m.type === 'banned') { endCall('Хозяин комнаты убрал вас из этого звонка, войти снова нельзя.', true); }
+    else if (m.type === 'kicked') { endCall('Хозяин комнаты убрал вас из звонка.', true); }
+    else if (m.type === 'host') { hostId = m.id; render(); }
+    else if (m.type === 'mute') { const p = peers.get(m.id); if (p) { p.muted = m.muted; updateStates(); } }
+    else if (m.type === 'joined') {
+      myId = m.id; hostId = m.hostId;
+      lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
+      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); await callPeer(p.id, peer); }
       render();
-    } else if (m.type === 'peer-joined') {
-      addPeer(m.id, m.name);
-      render();
-    } else if (m.type === 'peer-left') {
-      removePeer(m.id);
-      render();
-    } else if (m.type === 'signal') {
-      await onSignal(m.from, m.data);
-    }
+    } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false); beep(660); render(); }
+    else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
+    else if (m.type === 'signal') { await onSignal(m.from, m.data); }
   }
+  const sendSignal = (to, data) => ws.send(JSON.stringify({ type: 'signal', to, data }));
 
-  function sendSignal(to, data) { ws.send(JSON.stringify({ type: 'signal', to, data })); }
-
-  function addPeer(id, name) {
-    const peer = { id, name, pc: null, stream: null, meter: null, state: 'connecting' };
-    peer.pc = new RTCPeerConnection(ICE);
+  function addPeer(id, name, isMuted) {
+    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), meter: null, gain: null, src: null, el: null };
     localStream.getTracks().forEach((t) => peer.pc.addTrack(t, localStream));
     peer.pc.onicecandidate = (e) => { if (e.candidate) sendSignal(id, { candidate: e.candidate }); };
     peer.pc.ontrack = (e) => {
-      peer.stream = e.streams[0];
-      let a = document.getElementById('a-' + id);
-      if (!a) { a = document.createElement('audio'); a.id = 'a-' + id; a.autoplay = true; $('audios').appendChild(a); }
-      a.srcObject = peer.stream;
-      peer.meter = makeMeter(peer.stream);
+      const stream = e.streams[0];
+      // элемент <audio> без звука нужен Chrome, чтобы поток пошёл в Web Audio; сам звук играет через усилитель
+      peer.el = new Audio(); peer.el.srcObject = stream; peer.el.muted = true; peer.el.play().catch(() => {});
+      peer.src = audioCtx.createMediaStreamSource(stream);
+      peer.gain = audioCtx.createGain(); peer.gain.gain.value = peer.vol;
+      peer.src.connect(peer.gain); peer.gain.connect(audioCtx.destination);
+      peer.meter = makeMeter(stream);
     };
     peer.pc.onconnectionstatechange = () => {
       const s = peer.pc.connectionState;
       peer.state = s === 'connected' ? 'connected' : (s === 'failed' || s === 'disconnected') ? 'failed' : 'connecting';
-      render();
+      updateStates();
     };
     peers.set(id, peer);
     return peer;
   }
-
-  async function callPeer(id, peer) {
-    const offer = await peer.pc.createOffer();
-    await peer.pc.setLocalDescription(offer);
-    sendSignal(id, { sdp: peer.pc.localDescription });
-  }
-
+  async function callPeer(id, peer) { const o = await peer.pc.createOffer(); await peer.pc.setLocalDescription(o); sendSignal(id, { sdp: peer.pc.localDescription }); }
   async function onSignal(from, data) {
     const peer = peers.get(from);
     if (!peer) return;
     try {
       if (data.sdp) {
         await peer.pc.setRemoteDescription(data.sdp);
-        if (data.sdp.type === 'offer') {
-          const answer = await peer.pc.createAnswer();
-          await peer.pc.setLocalDescription(answer);
-          sendSignal(from, { sdp: peer.pc.localDescription });
-        }
-      } else if (data.candidate) {
-        await peer.pc.addIceCandidate(data.candidate);
-      }
+        if (data.sdp.type === 'offer') { const a = await peer.pc.createAnswer(); await peer.pc.setLocalDescription(a); sendSignal(from, { sdp: peer.pc.localDescription }); }
+      } else if (data.candidate) { await peer.pc.addIceCandidate(data.candidate); }
     } catch (e) { console.warn('signal error', e); }
   }
-
   function removePeer(id) {
-    const peer = peers.get(id);
-    if (!peer) return;
-    peer.pc.close();
-    if (peer.meter) peer.meter.stop();
-    const a = document.getElementById('a-' + id);
-    if (a) a.remove();
+    const p = peers.get(id);
+    if (!p) return;
+    p.pc.close();
+    if (p.meter) p.meter.stop();
+    try { if (p.src) p.src.disconnect(); if (p.gain) p.gain.disconnect(); } catch (e) {}
+    if (p.el) p.el.srcObject = null;
     peers.delete(id);
   }
 
-  // ---------- Индикатор громкости ----------
   function makeMeter(stream) {
-    const src = audioCtx.createMediaStreamSource(stream);
-    const an = audioCtx.createAnalyser();
-    an.fftSize = 512;
-    src.connect(an);
+    const src = audioCtx.createMediaStreamSource(stream), an = audioCtx.createAnalyser();
+    an.fftSize = 512; src.connect(an);
     const buf = new Uint8Array(an.fftSize);
     return {
-      level() {
-        an.getByteTimeDomainData(buf);
-        let sum = 0;
-        for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-        return Math.min(1, Math.sqrt(sum / buf.length) * 5);
-      },
+      level() { an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; } return Math.min(1, Math.sqrt(s / buf.length) * 5); },
       stop() { try { src.disconnect(); } catch (e) {} }
     };
   }
 
-  // ---------- Интерфейс ----------
-  const stage = $('stage');
-  function card(key, name, isEmpty) {
+  // ---------- интерфейс ----------
+  function card(key, name, empty) {
     const el = document.createElement('div');
-    el.className = 'slot' + (isEmpty ? ' empty' : '');
-    el.dataset.key = key;
-    el.innerHTML = '<div class="avatar"></div><div class="meta"><div class="who"></div><div class="state"></div></div>';
+    el.className = 'slot' + (empty ? ' empty' : ''); el.dataset.key = key;
+    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+    h = 235 + (h % 80);
+    el.innerHTML = `<div class="av"><span></span><i class="bd">${icon('mic')}</i></div><div class="nm"><span class="who"></span><b class="dot"></b></div><div class="st"></div>`;
+    const av = el.querySelector('.av');
+    if (!empty) av.style.background = `linear-gradient(145deg,hsl(${h},75%,60%),hsl(${h + 30},70%,26%))`;
+    av.firstChild.textContent = empty ? '+' : (name.trim()[0] || '?').toUpperCase();
     el.querySelector('.who').textContent = name;
-    el.querySelector('.avatar').textContent = isEmpty ? '+' : (name.trim()[0] || '?').toUpperCase();
     return el;
   }
-
   function render() {
     stage.innerHTML = '';
     const me = card('me', myName + ' (вы)', false);
+    if (hostId === myId) me.querySelector('.nm').after(Object.assign(document.createElement('div'), { className: 'crown', textContent: 'хозяин комнаты' }));
     stage.appendChild(me);
-    for (const p of peers.values()) stage.appendChild(card(p.id, p.name, false));
-    for (let i = peers.size + 1; i < MAX; i++) {
-      const e = card('empty' + i, 'Свободное место', true);
-      e.querySelector('.state').textContent = 'Отправьте ссылку';
-      stage.appendChild(e);
+    for (const p of peers.values()) {
+      const c = card(p.id, p.name, false);
+      if (p.id === hostId) c.querySelector('.nm').after(Object.assign(document.createElement('div'), { className: 'crown', textContent: 'хозяин комнаты' }));
+      const v = document.createElement('label');
+      v.className = 'vol';
+      v.innerHTML = '<input type="range" min="0" max="300" step="5" aria-label="Громкость собеседника"><output></output>';
+      const r = v.querySelector('input'), o = v.querySelector('output');
+      const show = () => { o.textContent = 'Громкость ' + r.value + '%'; v.classList.toggle('boost', r.value > 100); };
+      r.value = Math.round(p.vol * 100); show();
+      r.addEventListener('input', () => { p.vol = r.value / 100; if (p.gain) p.gain.gain.value = p.vol; show(); });
+      c.appendChild(v);
+      if (hostId === myId) {
+        const k = document.createElement('button');
+        k.className = 'kick'; k.textContent = 'Убрать из звонка';
+        k.addEventListener('click', () => { if (confirm('Убрать ' + p.name + ' из звонка? Он не сможет войти в эту комнату снова.')) ws.send(JSON.stringify({ type: 'kick', id: p.id })); });
+        c.appendChild(k);
+      }
+      stage.appendChild(c);
     }
-    $('count').textContent = `${peers.size + 1} из ${MAX} в звонке`;
+    for (let i = peers.size + 1; i < MAX; i++) { const e = card('e' + i, 'Свободно', true); e.querySelector('.st').textContent = 'Отправьте ссылку'; stage.appendChild(e); }
+    const n = peers.size + 1;
+    $('count').textContent = `${n} из ${MAX}`;
     updateStates();
   }
-
+  function label(key) {
+    if (key === 'me') return muted ? 'Микрофон выключен' : 'На связи';
+    const p = peers.get(key);
+    if (!p) return '';
+    const el = stage.querySelector(`[data-key="${key}"]`);
+    if (p.muted) return 'Микрофон выключен';
+    if (p.state === 'connecting') return 'Подключается…';
+    if (p.state === 'failed') return 'Связь потеряна';
+    return el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
+  }
   function updateStates() {
-    const me = stage.querySelector('[data-key="me"]');
-    if (me) {
-      me.classList.toggle('muted', muted);
-      me.querySelector('.state').textContent = muted ? 'Микрофон выключен' : 'Слушают вас';
-    }
-    for (const p of peers.values()) {
-      const el = stage.querySelector(`[data-key="${p.id}"]`);
-      if (!el) continue;
-      const st = el.querySelector('.state');
-      if (p.state === 'connecting') st.textContent = 'Подключается…';
-      else if (p.state === 'failed') st.textContent = 'Связь потеряна';
-      else if (!el.classList.contains('speaking')) st.textContent = 'На связи';
+    for (const el of stage.querySelectorAll('.slot:not(.empty)')) {
+      const key = el.dataset.key, p = peers.get(key), isMuted = key === 'me' ? muted : p && p.muted;
+      el.classList.toggle('muted', !!isMuted);
+      if (isMuted) el.classList.remove('speaking');
+      el.dataset.s = key === 'me' ? 'connected' : p ? p.state : '';
+      el.querySelector('.st').textContent = label(key);
+      el.querySelector('.bd').innerHTML = icon(isMuted ? 'micoff' : 'mic');
     }
   }
-
   function tick() {
-    const apply = (key, lvl, p) => {
+    const apply = (key, lvl) => {
       const el = stage.querySelector(`[data-key="${key}"]`);
       if (!el) return;
-      el.querySelector('.avatar').style.setProperty('--lvl', lvl.toFixed(2));
-      const speaking = lvl > 0.12;
-      if (speaking !== el.classList.contains('speaking')) {
-        el.classList.toggle('speaking', speaking);
-        const st = el.querySelector('.state');
-        if (speaking) st.textContent = 'Говорит';
-        else if (key === 'me') st.textContent = muted ? 'Микрофон выключен' : 'Слушают вас';
-        else if (p && p.state === 'connected') st.textContent = 'На связи';
-      }
+      el.querySelector('.av').style.setProperty('--lvl', lvl.toFixed(2));
+      const sp = lvl > 0.12 && !el.classList.contains('muted');
+      if (sp !== el.classList.contains('speaking')) { el.classList.toggle('speaking', sp); el.querySelector('.st').textContent = label(key); }
     };
-    if (selfMeter && !roomEl.classList.contains('hidden')) apply('me', muted ? 0 : selfMeter.level());
-    for (const p of peers.values()) if (p.meter) apply(p.id, p.meter.level(), p);
+    if (selfMeter && myId) apply('me', muted ? 0 : selfMeter.level());
+    for (const p of peers.values()) if (p.meter) apply(p.id, p.muted ? 0 : p.meter.level());
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
 
-  $('muteBtn').addEventListener('click', () => {
+  function toggleMute() {
+    if (!localStream) return;
     muted = !muted;
     localStream.getAudioTracks().forEach((t) => { t.enabled = !muted; });
-    $('muteBtn').textContent = muted ? 'Включить микрофон' : 'Выключить микрофон';
-    $('muteBtn').classList.toggle('mute-on', muted);
+    $('muteBtn').classList.toggle('on', muted);
+    $('muteBtn').querySelector('.rb').innerHTML = icon(muted ? 'micoff' : 'mic');
+    $('muteTxt').textContent = muted ? 'Выключен' : 'Микрофон';
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'mute', muted }));
     updateStates();
-  });
+  }
+  $('muteBtn').addEventListener('click', toggleMute);
+  document.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'ь') && myId && e.target.tagName !== 'INPUT') toggleMute(); });
 
   $('copyBtn').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(location.href); setNote($('roomNote'), 'Ссылка скопирована. Отправьте её тем, кого хотите позвать.'); }
@@ -354,15 +348,24 @@ button,input{font:inherit;color:inherit}
   });
 
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
-
-  $('leaveBtn').addEventListener('click', () => {
+  function endCall(message, isErr) {
     for (const id of [...peers.keys()]) removePeer(id);
     stopLocal();
-    if (ws) ws.close();
-    location.href = '/';
-  });
-
-  window.addEventListener('beforeunload', () => { if (ws) ws.close(); });
+    if (selfMeter) selfMeter.stop();
+    selfMeter = null;
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
+    if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+    if (keepEl) { keepEl.pause(); keepEl = null; }
+    if (wl) { wl.release().catch(() => {}); wl = null; }
+    try { if (navigator.mediaSession) navigator.mediaSession.playbackState = 'none'; } catch (e) {}
+    myId = null; hostId = null; muted = false; localStream = null;
+    $('muteBtn').classList.remove('on'); $('muteBtn').querySelector('.rb').innerHTML = icon('mic'); $('muteTxt').textContent = 'Микрофон';
+    roomEl.classList.add('hidden'); roomEl.style.display = ''; lobby.classList.remove('hidden');
+    setNote(note, message, isErr);
+  }
+  function leave() { endCall(''); location.href = '/'; }
+  $('leaveBtn').addEventListener('click', leave);
+  window.addEventListener('pagehide', () => { if (ws) ws.close(); });
 })();
 </script>
 </body>
