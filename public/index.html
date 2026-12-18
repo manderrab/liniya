@@ -117,6 +117,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   const lobby = $('lobby'), roomEl = $('room'), note = $('note'), nameIn = $('name'), stage = $('stage');
   try { nameIn.value = localStorage.getItem('liniya-name') || ''; } catch (e) {}
   if (roomId) { $('lt').textContent = 'Вас позвали в звонок'; $('goTxt').textContent = 'Подключиться'; }
+  const qs = new URLSearchParams(location.search), DEBUG = qs.has('debug');
   const setNote = (el, t, err) => { el.textContent = t || ''; el.classList.toggle('err', !!err); };
   const icon = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
 
@@ -124,7 +125,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     const name = nameIn.value.trim();
     if (!name) { setNote(note, 'Введите ник, чтобы другие видели, кто говорит.', true); nameIn.focus(); return; }
     try { localStorage.setItem('liniya-name', name); } catch (e) {}
-    if (!roomId) { location.href = '/r/' + rnd(8); return; }
+    if (!roomId) { location.href = '/r/' + rnd(8) + location.search; return; }
     join(name);
   });
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('goBtn').click(); });
@@ -176,6 +177,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     } catch (e) { setNote(note, 'Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
     selfMeter = makeMeter(localStream);
     try { const j = await (await fetch('/ice', { cache: 'no-store' })).json(); if (j && j.iceServers) ICE = { iceServers: j.iceServers }; } catch (e) {}
+    if (qs.has('relay')) ICE = { ...ICE, iceTransportPolicy: 'relay' };
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room: roomId, name, clientId }));
     ws.onmessage = (ev) => onMessage(JSON.parse(ev.data));
@@ -197,14 +199,16 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       render();
     } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false); beep(660); render(); }
     else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
-    else if (m.type === 'signal') { await onSignal(m.from, m.data); }
+    else if (m.type === 'signal') { const sp = peers.get(m.from); if (sp) sp.q = sp.q.then(() => onSignal(m.from, m.data)); }
   }
   const sendSignal = (to, data) => ws.send(JSON.stringify({ type: 'signal', to, data }));
 
   function addPeer(id, name, isMuted) {
-    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), meter: null, gain: null, src: null, el: null };
+    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), q: Promise.resolve(), caller: false, cand: {}, err: '', meter: null, gain: null, src: null, el: null };
     localStream.getTracks().forEach((t) => peer.pc.addTrack(t, localStream));
-    peer.pc.onicecandidate = (e) => { if (e.candidate) sendSignal(id, { candidate: e.candidate }); };
+    peer.pc.onicecandidate = (e) => { if (e.candidate) { const t = e.candidate.type || '?'; peer.cand[t] = (peer.cand[t] || 0) + 1; sendSignal(id, { candidate: e.candidate }); } };
+    peer.pc.onicecandidateerror = (e) => { peer.err = ' err' + e.errorCode; if (DEBUG) updateStates(); };
+    peer.pc.oniceconnectionstatechange = () => { if (DEBUG) updateStates(); };
     peer.pc.ontrack = (e) => {
       const stream = e.streams[0];
       // элемент <audio> без звука нужен Chrome, чтобы поток пошёл в Web Audio; сам звук играет через усилитель
@@ -216,13 +220,14 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     };
     peer.pc.onconnectionstatechange = () => {
       const s = peer.pc.connectionState;
-      peer.state = s === 'connected' ? 'connected' : (s === 'failed' || s === 'disconnected') ? 'failed' : 'connecting';
+      peer.state = s === 'connected' ? 'connected' : s === 'failed' ? 'failed' : 'connecting';
       updateStates();
+      if (s === 'failed' && peer.caller) callPeer(id, peer, { iceRestart: true }).catch(() => {});
     };
     peers.set(id, peer);
     return peer;
   }
-  async function callPeer(id, peer) { const o = await peer.pc.createOffer(); await peer.pc.setLocalDescription(o); sendSignal(id, { sdp: peer.pc.localDescription }); }
+  async function callPeer(id, peer, opts) { peer.caller = true; const o = await peer.pc.createOffer(opts); await peer.pc.setLocalDescription(o); sendSignal(id, { sdp: peer.pc.localDescription }); }
   async function onSignal(from, data) {
     const peer = peers.get(from);
     if (!peer) return;
@@ -300,10 +305,13 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     const p = peers.get(key);
     if (!p) return '';
     const el = stage.querySelector(`[data-key="${key}"]`);
-    if (p.muted) return 'Микрофон выключен';
-    if (p.state === 'connecting') return 'Подключается…';
-    if (p.state === 'failed') return 'Связь потеряна';
-    return el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
+    let t;
+    if (p.state === 'failed') t = 'Связь потеряна';
+    else if (p.muted) t = 'Микрофон выключен';
+    else if (p.state === 'connecting') t = 'Подключается…';
+    else t = el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
+    if (DEBUG) t += ` [h${p.cand.host || 0} s${p.cand.srflx || 0} r${p.cand.relay || 0} ${p.pc.iceConnectionState}${p.err}]`;
+    return t;
   }
   function updateStates() {
     for (const el of stage.querySelectorAll('.slot:not(.empty)')) {
