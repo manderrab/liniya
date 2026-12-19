@@ -221,16 +221,24 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     peer.pc.onconnectionstatechange = () => {
       const s = peer.pc.connectionState;
       peer.state = s === 'connected' ? 'connected' : s === 'failed' ? 'failed' : 'connecting';
+      if (s === 'connected') clearTimeout(peer.timer);
       updateStates();
       if (s === 'failed' && peer.caller) callPeer(id, peer, { iceRestart: true }).catch(() => {});
     };
+    peer.timer = setTimeout(() => { if (peer.caller && !peer.relay && peer.pc.connectionState !== 'connected') goRelay(id, peer); }, Number(qs.get('fb')) || 7000);
     peers.set(id, peer);
     return peer;
+  }
+  async function goRelay(id, peer) {
+    peer.relay = true;
+    sendSignal(id, { relay: true });
+    try { peer.pc.setConfiguration({ ...ICE, iceTransportPolicy: 'relay' }); await callPeer(id, peer, { iceRestart: true }); } catch (e) { console.warn('relay fallback', e); }
   }
   async function callPeer(id, peer, opts) { peer.caller = true; const o = await peer.pc.createOffer(opts); await peer.pc.setLocalDescription(o); sendSignal(id, { sdp: peer.pc.localDescription }); }
   async function onSignal(from, data) {
     const peer = peers.get(from);
     if (!peer) return;
+    if (data.relay) { peer.relay = true; try { peer.pc.setConfiguration({ ...ICE, iceTransportPolicy: 'relay' }); } catch (e) {} return; }
     try {
       if (data.sdp) {
         await peer.pc.setRemoteDescription(data.sdp);
@@ -241,6 +249,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   function removePeer(id) {
     const p = peers.get(id);
     if (!p) return;
+    clearTimeout(p.timer);
     p.pc.close();
     if (p.meter) p.meter.stop();
     try { if (p.src) p.src.disconnect(); if (p.gain) p.gain.disconnect(); } catch (e) {}
@@ -310,7 +319,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     else if (p.muted) t = 'Микрофон выключен';
     else if (p.state === 'connecting') t = 'Подключается…';
     else t = el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
-    if (DEBUG) t += ` [h${p.cand.host || 0} s${p.cand.srflx || 0} r${p.cand.relay || 0} in${p.rc} ${p.pc.connectionState}/${p.pc.iceConnectionState}${p.err}]`;
+    if (DEBUG) t += ` [h${p.cand.host || 0} s${p.cand.srflx || 0} r${p.cand.relay || 0} in${p.rc} ${p.pc.connectionState}/${p.pc.iceConnectionState}${p.relay ? ' RELAY' : ''}${p.err}]`;
     return t;
   }
   function updateStates() {
