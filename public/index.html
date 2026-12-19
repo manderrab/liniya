@@ -204,7 +204,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   const sendSignal = (to, data) => ws.send(JSON.stringify({ type: 'signal', to, data }));
 
   function addPeer(id, name, isMuted) {
-    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), q: Promise.resolve(), caller: false, cand: {}, err: '', meter: null, gain: null, src: null, el: null };
+    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), q: Promise.resolve(), caller: false, cand: {}, rc: 0, err: '', meter: null, gain: null, src: null, el: null };
     localStream.getTracks().forEach((t) => peer.pc.addTrack(t, localStream));
     peer.pc.onicecandidate = (e) => { if (e.candidate) { const t = e.candidate.type || '?'; peer.cand[t] = (peer.cand[t] || 0) + 1; sendSignal(id, { candidate: e.candidate }); } };
     peer.pc.onicecandidateerror = (e) => { peer.err = ' err' + e.errorCode; if (DEBUG) updateStates(); };
@@ -235,8 +235,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       if (data.sdp) {
         await peer.pc.setRemoteDescription(data.sdp);
         if (data.sdp.type === 'offer') { const a = await peer.pc.createAnswer(); await peer.pc.setLocalDescription(a); sendSignal(from, { sdp: peer.pc.localDescription }); }
-      } else if (data.candidate) { await peer.pc.addIceCandidate(data.candidate); }
-    } catch (e) { console.warn('signal error', e); }
+      } else if (data.candidate) { await peer.pc.addIceCandidate(data.candidate); peer.rc++; }
+    } catch (e) { console.warn('signal error', e); peer.err += ' sigErr'; }
   }
   function removePeer(id) {
     const p = peers.get(id);
@@ -310,7 +310,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     else if (p.muted) t = 'Микрофон выключен';
     else if (p.state === 'connecting') t = 'Подключается…';
     else t = el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
-    if (DEBUG) t += ` [h${p.cand.host || 0} s${p.cand.srflx || 0} r${p.cand.relay || 0} ${p.pc.iceConnectionState}${p.err}]`;
+    if (DEBUG) t += ` [h${p.cand.host || 0} s${p.cand.srflx || 0} r${p.cand.relay || 0} in${p.rc} ${p.pc.connectionState}/${p.pc.iceConnectionState}${p.err}]`;
     return t;
   }
   function updateStates() {
