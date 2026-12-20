@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#07050f">
 <title>Линия: голосовые звонки</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -131,6 +131,37 @@ dialog button{width:100%;margin-top:12px}
  .chip{padding:8px 10px}
 }
 @media(max-height:610px){#art{display:none}.hero{grid-template-columns:1fr;justify-items:center}#room .av{max-width:82px}#room .stage{padding:12px 0}}
+#room .av{container-type:inline-size}
+.av>span{font:normal 63cqw/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;filter:drop-shadow(0 5px 8px #170e3738)}
+#chatBtn .rb{position:relative}
+#badge{background:#ff5887;position:absolute;right:-5px;top:-3px;border-radius:20px;min-width:21px;padding:3px;color:white;font:700 12px Arial}
+.pop{position:absolute;right:0;top:-10px;font:normal 36px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;filter:drop-shadow(0 2px 6px #0008)}
+#chat,#viewer{color-scheme:dark;padding:0;overflow:hidden}
+#chat[open]{width:min(440px,96vw);height:min(640px,92dvh);display:flex;flex-direction:column}
+#chat header,#compose,#draft{display:flex;align-items:center;gap:8px;padding:12px 16px}
+#chat header{justify-content:space-between;border-bottom:1px solid var(--bd)}
+#chat h2{font-size:20px}
+#chat button,#viewer button{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:0;padding:0;border:0;border-radius:50%;background:#ffffff0b;font-size:24px}
+#chat button:hover{background:#ffffff20}
+#chatLog{flex:1;overflow:auto;overscroll-behavior:contain;padding:12px 16px;min-height:44px;scrollbar-width:thin}
+#chatLog:empty:before{content:'Здесь можно писать, отправлять фото и реакции. История видна только во время звонка.';font-size:14px;color:var(--mut);display:block;text-align:center;padding:35px 8px}
+.bubble{width:fit-content;max-width:88%;margin:8px 0;background:#302d49;padding:9px 13px;border-radius:17px 17px 17px 4px;overflow-wrap:anywhere;line-height:1.4}
+.bubble.mine{margin-left:auto;background:#593bcc;border-radius:17px 17px 4px 17px}
+.bubble small{display:block;color:#e4ddff;font-size:12px;margin-bottom:4px}
+#chat .bubble button{border-radius:11px;width:auto;max-width:100%;height:auto;margin:5px 0;overflow:hidden}
+.bubble img{max-width:100%;max-height:200px}
+#chatHint{font-size:12px;padding:0 12px;text-align:center;color:#d4cbff}
+#reactions{display:flex;justify-content:space-around;gap:2px;padding:8px}
+#chat #reactions button{background:transparent}
+#compose{border-top:1px solid var(--bd);padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+#message{font-size:16px;min-width:0;flex:1;background:#ffffff0a;border:1px solid var(--bd);padding:11px;border-radius:18px}
+#chat #post{background:#7956eb}
+#draft{padding:4px 14px}
+#draft img{height:56px;max-width:65%;object-fit:contain}
+#viewer{width:fit-content;background:#090917}
+#viewer img{display:block;max-width:91vw;max-height:82dvh}
+#viewer button{position:absolute;top:7px;right:7px;background:#000a}
+@media(max-width:480px){#room .bar{gap:4px;justify-content:space-evenly}.ctl{padding:0;min-width:0;width:24%;font-size:12px}.rb{width:48px;height:48px}.hang .rb{width:54px;height:54px;margin-top:-3px}#chat[open]{max-width:100%;max-height:100%;width:100%;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top)}}
 </style>
 </head>
 <body>
@@ -182,8 +213,24 @@ dialog button{width:100%;margin-top:12px}
       <p>В звонок можно добавить ещё двоих.</p>
       <button id="inviteBtn" class="go"><svg class="i"><use href="#link"/></svg><span id="inviteText">Скопировать ссылку</span></button>
     </div>
+    <button id="repair" class="secondary" hidden>Восстановить звук</button>
+    <dialog id="chat" aria-labelledby="chatTitle">
+      <header><h2 id="chatTitle">Чат звонка</h2><button id="closeChat" aria-label="Закрыть чат">×</button></header>
+      <div id="chatLog" role="log" aria-live="polite"></div>
+      <div id="chatHint" role="status"></div>
+      <div id="reactions" aria-label="Реакции"></div>
+      <div id="draft" hidden><img alt="Фото для отправки"><button id="cancelPhoto" aria-label="Убрать фото">×</button></div>
+      <form id="compose">
+        <input hidden id="photoFile" type="file" accept="image/*">
+        <button type="button" id="attach" aria-label="Добавить фото"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-4 4 3 4-5 5 5"/></svg></button>
+        <input id="message" aria-label="Сообщение" maxlength="1200" autocomplete="off" placeholder="Сообщение…">
+        <button id="post" aria-label="Отправить"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+      </form>
+    </dialog>
+    <dialog id="viewer"><button aria-label="Закрыть фото">×</button><img alt="Фото из чата"></dialog>
     <div class="bar">
       <button class="ctl" id="muteBtn"><span class="rb"><svg class="i"><use href="#mic"/></svg></span><span id="muteTxt">Микрофон</span></button>
+      <button class="ctl" id="chatBtn"><span class="rb"><svg class="i" viewBox="0 0 24 24"><path d="M4 20v-4a8 8 0 0 1-1-4V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v3a6 6 0 0 1-6 6H9zM8 9h8m-8 4h5"/></svg><b id="badge" hidden></b></span>Чат</button>
       <button class="ctl" id="copyBtn"><span class="rb"><svg class="i"><use href="#link"/></svg></span>Ссылка</button>
       <button class="ctl hang" id="leaveBtn"><span class="rb"><svg class="i" style="width:28px;height:28px"><use href="#phone"/></svg></span>Выйти</button>
     </div>
@@ -280,19 +327,232 @@ dialog button{width:100%;margin-top:12px}
 
   let ws, myId, myName, localStream, audioCtx, hostId = null, muted = false, selfMeter = null, wl = null, keepEl = null;
   const peers = new Map();
+  const faces = ['🐿️','🧚','🐵'];
+  let avatar;
+  const face = id => faces[id === myId ? avatar : peers.get(id)?.avatar] || '🙂';
+  const reactions = ['❤️','👍','😂','🔥','👏','😮'];
+  const chat = $('chat'), log = $('chatLog'), viewer = $('viewer');
+  let photo = '', unread = 0, sending = false, epoch = 0;
+  const chatHint = text => { $('chatHint').textContent = text; };
+  const chatInfo = () => chatHint(!peers.size ? 'Для отправки нужен собеседник' :
+    voice ? '' : 'В режиме WebRTC чат передаётся через сервер без сквозного шифрования.');
+  function clearDraft() {
+    photo = '';
+    $('draft').hidden = true;
+    $('draft').querySelector('img').removeAttribute('src');
+    $('photoFile').value = '';
+  }
+  function resetChat() {
+    epoch++;
+    chat.close(); viewer.close(); clearDraft(); log.replaceChildren();
+    $('message').value = ''; unread = 0; $('badge').hidden = true;
+  }
+  $('chatBtn').onclick = () => {
+    chat.showModal(); unread = 0; $('badge').hidden = true;
+    chatHint(''); chatInfo(); log.scrollTop = log.scrollHeight;
+  };
+  $('closeChat').onclick = () => chat.close();
+  viewer.querySelector('button').onclick = () => viewer.close();
+  viewer.onclose = () => viewer.querySelector('img').removeAttribute('src');
+  $('cancelPhoto').onclick = clearDraft;
+  $('attach').onclick = () => $('photoFile').click();
+  $('photoFile').onchange = async () => {
+    const file = $('photoFile').files[0], session = epoch;
+    if (!file) return;
+    clearDraft();
+    if (file.size > 20*1024*1024) return chatHint('Выберите фото до 20 МБ.');
+    $('post').disabled = true;
+    try {
+      const bitmap = await createImageBitmap(file);
+      if (epoch !== session) { bitmap.close(); return; }
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 960 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height); bitmap.close();
+      for (const q of [.78,.62,.44,.28]) {
+        photo = canvas.toDataURL('image/jpeg',q);
+        if (photo.length <= 204800) break;
+      }
+      if (!photo.startsWith('data:image/jpeg;base64,') || photo.length > 204800) throw Error();
+      $('draft').querySelector('img').src = photo;
+      $('draft').hidden = false; chatInfo();
+    } catch { clearDraft(); chatHint('Не удалось подготовить фото. Попробуйте другое.'); }
+    finally { $('post').disabled = false; }
+  };
+
+  function showMessage(id, item) {
+    const mine = id === myId;
+    if (!mine && !peers.has(id)) return;
+    const reaction = reactions.includes(item.reaction) ? item.reaction : '';
+    const text = typeof item.text === 'string' ? item.text.slice(0,1200) : '';
+    const image = typeof item.photo === 'string' && item.photo.length <= 204800 &&
+      /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(item.photo) ? item.photo : '';
+    if (!text && !image && !reaction) return;
+    const bubble = document.createElement('div'), label = document.createElement('small');
+    bubble.className = 'bubble' + (mine ? ' mine' : '');
+    label.textContent = face(id)+' '+(mine ? 'Вы' : peers.get(id).name)+' · '+new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+    bubble.append(label);
+    if (image) {
+      const open = document.createElement('button'), img = new Image();
+      img.alt = 'Открыть фото'; img.src = image; open.append(img);
+      img.onload = () => { if (bubble === log.lastChild) log.scrollTop = log.scrollHeight; };
+      open.onclick = () => { viewer.querySelector('img').src = image; viewer.showModal(); };
+      bubble.append(open);
+    }
+    bubble.append(reaction || text);
+    if (reaction) {
+      const av = stage.querySelector('[data-key="'+(mine ? 'me' : id)+'"] .av');
+      if (av) {
+        av.querySelector('.pop')?.remove();
+        const pop = document.createElement('b'); pop.className = 'pop'; pop.textContent = reaction;
+        av.append(pop); setTimeout(() => pop.remove(), 3000);
+      }
+    }
+    if (!mine && !chat.open) { $('badge').hidden = false; $('badge').textContent = ++unread > 99 ? '99+' : unread; }
+    const follow = mine || log.scrollHeight - log.clientHeight - log.scrollTop < 50;
+    log.append(bubble);
+    while (log.childElementCount > 80) log.firstChild.remove();
+    if (follow) log.scrollTop = log.scrollHeight;
+  }
+
+  // Small paced chunks keep photos from blocking the voice queue.
+  async function sendItem(item) {
+    if (sending || $('post').disabled) return;
+    if (!peers.size) return chatInfo();
+    const socket = ws, sender = myId, token = crypto.randomUUID();
+    const audience = [...peers.keys()].join(',');
+    sending = true; $('post').disabled = $('attach').disabled = true;
+    $('message').readOnly = true; $('cancelPhoto').disabled = true;
+    try {
+      let body = JSON.stringify(item);
+      if (voice) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = new Uint8Array(await crypto.subtle.encrypt({
+          name:'AES-GCM', iv, additionalData:header(sender,'chat/'+token)
+        }, voiceKey, new TextEncoder().encode(body)));
+        body = encode(iv);
+        for (let i=0;i<cipher.length;i+=12000) body += encode(cipher.subarray(i,i+12000));
+      }
+      const total = Math.ceil(body.length/4400);
+      for (let index=0;index<total;index++) {
+        if (index) await new Promise(resolve => setTimeout(resolve,45));
+        if (ws !== socket || socket.readyState !== 1 || sender !== myId ||
+            audience !== [...peers.keys()].join(',') || socket.bufferedAmount > 6400) throw Error();
+        if (total > 1) chatHint('Отправка фото · '+Math.round(100*(index+1)/total)+'%');
+        socket.send(JSON.stringify({type:'chat',token,total,index,body:body.slice(index*4400,index*4400+4400)}));
+      }
+      showMessage(sender,item); chatInfo();
+      if (!item.reaction) { clearDraft(); $('message').value = ''; }
+    } catch { chatHint('Не удалось отправить. Проверьте связь и попробуйте ещё раз.'); }
+    finally { $('cancelPhoto').disabled = false; sending = false; $('post').disabled = $('attach').disabled = false; $('message').readOnly = false; }
+  }
+
+  async function receivePart(m) {
+    const p = peers.get(m.from);
+    if (!p || !Number.isInteger(m.total) || m.total > 72 || m.total < 1) return;
+    if (m.index === 0) p.transfer = {token:m.token,parts:[],total:m.total};
+    const t = p.transfer;
+    if (!t || t.token !== m.token || t.parts.length !== m.index || t.total !== m.total) return;
+    t.parts.push(m.body);
+    if (t.parts.length !== t.total) return;
+    p.transfer = null;
+    try {
+      let body = t.parts.join('');
+      if (voice) {
+        const plain = await crypto.subtle.decrypt({
+          name:'AES-GCM',iv:decode(body.slice(0,16)),additionalData:header(m.from,'chat/'+m.token)
+        },voiceKey,decode(body.slice(16)));
+        body = new TextDecoder().decode(plain);
+      }
+      if (peers.get(m.from) === p) showMessage(m.from,JSON.parse(body));
+    } catch { chatHint('Сообщение не удалось прочитать.'); }
+  }
+  for (const reaction of reactions) {
+    const button = document.createElement('button');
+    button.textContent = reaction;
+    button.onclick = () => sendItem({reaction});
+    $('reactions').append(button);
+  }
+  $('compose').onsubmit = event => {
+    event.preventDefault();
+    const text = $('message').value.trim();
+    if (text || photo) sendItem({text,photo});
+  };
+
 
   // ---------- фон: экран не гаснет, звонок виден в уведомлениях ----------
-  function silence() {
-    const n = 8000, b = new ArrayBuffer(44 + n), v = new DataView(b);
-    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
-    v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true);
-    v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); new Uint8Array(b, 44).fill(128);
-    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  // Keep the actual remote mix attached to the browser media session.
+  let output, micSource, lastFrame = 0, lastSound = 0, lastRepair = 0, watchdog;
+  function showMicState() {
+    const track = localStream?.getAudioTracks()[0];
+    const active = !!track && !muted && !track.muted && track.readyState === 'live';
+    try { navigator.mediaSession?.setMicrophoneActive?.(active); } catch {}
+    const stale = voice && Date.now() - lastFrame > 3500;
+    const quiet = voice && peers.size && Date.now() - lastSound > 20000;
+    $('repair').hidden = !myId || (audioCtx?.state === 'running' && !keepEl?.paused &&
+      (muted || (active && !stale && !quiet)));
+    $('repair').textContent = quiet && active && !stale ? 'Долго тишина · Проверить микрофон' : 'Восстановить звук';
   }
+  function recoverAudio() {
+    if (!audioCtx || !myId) return;
+    if (navigator.audioSession?.state !== 'interrupted') {
+      if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+      if (keepEl?.paused) keepEl.play().catch(() => {});
+    }
+    const now = Date.now(), track = localStream?.getAudioTracks()[0];
+    if (voice && !muted && track?.readyState === 'live' && !track.muted &&
+        audioCtx.state === 'running' && capture && now-lastFrame > 3500 && now-lastRepair > 6000) {
+      lastRepair = now;
+      bindCapture();
+    }
+    showMicState();
+  }
+  function watchTrack() {
+    const track = localStream.getAudioTracks()[0];
+    track.onmute = track.onended = () => { if (localStream) showMicState(); };
+    track.onunmute = () => recoverAudio();
+    lastSound = lastFrame = Date.now();
+    showMicState();
+  }
+  $('repair').onclick = async () => {
+    recoverAudio();
+    if (muted || !myId) return;
+    const original = localStream;
+    $('repair').disabled = true;
+    try {
+      const replacement = await navigator.mediaDevices.getUserMedia(micOptions);
+      if (localStream !== original || muted) { replacement.getTracks().forEach(t => t.stop()); return; }
+      const track = replacement.getAudioTracks()[0];
+      const old = original.getAudioTracks()[0];
+      original.removeTrack(old);
+      original.addTrack(track);
+      old.stop();
+      selfMeter.stop();
+      selfMeter = makeMeter(original);
+      watchTrack();
+      if (voice) bindCapture();
+      else for (const p of peers.values()) {
+        const sender = p.pc.getSenders().find(s => s.track === old);
+        if (sender) await sender.replaceTrack(track);
+      }
+      setNote($('roomNote'), 'Микрофон подключён заново.');
+    } catch { setNote($('roomNote'), 'Проверьте доступ к микрофону и отключите голосовой чат в игре.', true); }
+    finally { $('repair').disabled = false; }
+  };
+  const micOptions = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
   async function lock() { try { if (navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
   function setupBackground() {
-    keepEl = new Audio(silence()); keepEl.loop = true; keepEl.play().catch(() => {});
+    output = audioCtx.createMediaStreamDestination();
+    keepEl = new Audio();
+    keepEl.srcObject = output.stream;
+    keepEl.autoplay = true;
+    $('audios').append(keepEl);
+    keepEl.play().catch(() => {});
+    audioCtx.onstatechange = () => { if (myId) recoverAudio(); };
+    watchdog = setInterval(recoverAudio, 3000);
     lock();
     const ms = navigator.mediaSession;
     if (ms) {
@@ -303,30 +563,34 @@ dialog button{width:100%;margin-top:12px}
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && myId) lock();
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    recoverAudio();
   });
+  window.addEventListener('focus', () => recoverAudio());
+  document.addEventListener('resume', () => recoverAudio());
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   function beep(f) {
     if (!audioCtx) return;
     const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
     o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .25);
-    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + .3);
+    o.connect(g); g.connect(output); o.start(t); o.stop(t + .3);
   }
 
   async function join(name) {
     if ($('goBtn').disabled) return;
     $('goBtn').disabled = true;
     myName = name;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
     audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume();
     setupBackground();
     setNote(note, 'Разрешите доступ к микрофону…');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { endCall('Браузер не даёт доступ к микрофону. Откройте сайт по https в современном браузере.', true); return; }
     try {
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      localStream = await navigator.mediaDevices.getUserMedia(micOptions);
     } catch (e) { endCall('Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
     setNote(note, 'Подключаемся…');
     selfMeter = makeMeter(localStream);
+    watchTrack();
     if (voice) {
       try { await startVoice(); }
       catch { return endCall('Не удалось включить звук. Откройте ссылку в актуальном браузере.', true); }
@@ -373,8 +637,13 @@ dialog button{width:100%;margin-top:12px}
     const raw = decode(location.hash.slice(1).replaceAll('-', '+').replaceAll('_', '/'));
     voiceKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
     await audioCtx.audioWorklet.addModule('/voice-worklet.js');
+    bindCapture();
+  }
+  function bindCapture() {
+    if (capture) { capture.port.onmessage = null; capture.port.close(); capture.disconnect(); micSource.disconnect(); }
     capture = new AudioWorkletNode(audioCtx, 'voice-capture');
-    audioCtx.createMediaStreamSource(localStream).connect(capture);
+    micSource = audioCtx.createMediaStreamSource(localStream);
+    micSource.connect(capture);
     capture.connect(audioCtx.destination); // The worklet outputs silence locally.
     capture.port.onmessage = ({ data }) => transmit(data).catch(() => {
       if (voiceKey) setNote($('roomNote'), 'Ошибка отправки звука. Войдите снова.', true);
@@ -382,6 +651,8 @@ dialog button{width:100%;margin-top:12px}
   }
 
   async function transmit(data) {
+    lastFrame = Date.now();
+    if (!muted && new Int16Array(data).some(s => s !== 0)) lastSound = lastFrame;
     const socket = ws, sender = myId;
     if (!sender || muted || !peers.size || socket?.readyState !== 1 || socket.bufferedAmount > 12000) return;
     const seq = ++frameNumber, iv = crypto.getRandomValues(new Uint8Array(12));
@@ -393,7 +664,7 @@ dialog button{width:100%;margin-top:12px}
 
   function addListener(id, name, isMuted) {
     const gain = audioCtx.createGain();
-    gain.connect(audioCtx.destination);
+    gain.connect(output);
     const p = { id, name, muted: isMuted, gain, vol: 1, state: 'connecting', next: 0,
       last: 0, received: 0, level: 0, q: Promise.resolve(), meter: { level: () => p.level, stop() {} } };
     peers.set(id, p);
@@ -408,6 +679,7 @@ dialog button{width:100%;margin-top:12px}
     if (peers.get(p.id) !== p || data.byteLength !== 1280) return;
     p.last = m.seq;
     p.received++;
+    if (p.received % 50 === 0 && (audioCtx.state !== 'running' || keepEl?.paused || Date.now()-lastFrame > 3500)) recoverAudio();
     p.state = 'connected';
     clearTimeout(p.timer);
     p.timer = setTimeout(() => { p.level = 0; p.state = 'connecting'; updateStates(); }, 2500);
@@ -437,7 +709,7 @@ dialog button{width:100%;margin-top:12px}
     }, 10000);
     socket.addEventListener('open', () => clearTimeout(deadline));
     socket.addEventListener('close', () => clearTimeout(deadline));
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId, avatar }));
     socket.onmessage = (ev) => { if (ws === socket) onMessage(JSON.parse(ev.data)); };
     socket.onclose = () => {
       if (socket !== ws || !localStream) return;
@@ -461,14 +733,17 @@ dialog button{width:100%;margin-top:12px}
         setNote($('roomNote'), '');
       }
       if (muted) ws.send(JSON.stringify({ type: 'mute', muted }));
-      myId = m.id; hostId = m.hostId;
+      avatar = m.avatar; myId = m.id; hostId = m.hostId;
+      recoverAudio();
       cancelAnimationFrame(animation);
       animation = requestAnimationFrame(tick);
       lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
-      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); if (!voice) { peer.caller = true; queueOffer(peer); } }
+      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); peer.avatar = p.avatar; if (!voice) { peer.caller = true; queueOffer(peer); } }
       render();
-    } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false); beep(660); render(); }
+    } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false).avatar = m.avatar; beep(660); render(); }
     else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
+    else if (voice && m.type === 'check-audio') recoverAudio();
+    else if (m.type === 'chat') receivePart(m);
     else if (voice && m.type === 'voice') {
       const p = peers.get(m.from);
       if (p) p.q = p.q.then(() => playVoice(p, m)).catch(() => {
@@ -494,7 +769,7 @@ dialog button{width:100%;margin-top:12px}
       peer.el = new Audio(); peer.el.srcObject = stream; peer.el.muted = true; peer.el.play().catch(() => {});
       peer.src = audioCtx.createMediaStreamSource(stream);
       peer.gain = audioCtx.createGain(); peer.gain.gain.value = peer.vol;
-      peer.src.connect(peer.gain); peer.gain.connect(audioCtx.destination);
+      peer.src.connect(peer.gain); peer.gain.connect(output);
       peer.meter = makeMeter(stream);
     };
     peer.pc.onconnectionstatechange = () => {
@@ -579,7 +854,7 @@ dialog button{width:100%;margin-top:12px}
     el.innerHTML = `<div class="av"><span></span><i class="bd">${icon('mic')}</i></div><div class="nm"><span class="who"></span><b class="dot"></b></div><div class="st"></div>`;
     const av = el.querySelector('.av');
     if (!empty) av.style.background = `linear-gradient(145deg,hsl(${h},75%,60%),hsl(${h + 30},70%,26%))`;
-    av.firstChild.textContent = empty ? '+' : (name.trim()[0] || '?').toUpperCase();
+    av.firstChild.textContent = face(key === 'me' ? myId : key);
     el.querySelector('.who').textContent = name;
     return el;
   }
@@ -615,6 +890,7 @@ dialog button{width:100%;margin-top:12px}
       }
       stage.appendChild(c);
     }
+    if (chat.open && !sending) chatInfo();
     $('invite').hidden = peers.size > 0;
     stage.classList.toggle('trio', peers.size === 2);
     $('copyBtn').hidden = peers.size === 2 || (!peers.size && !navigator.share);
@@ -688,6 +964,7 @@ dialog button{width:100%;margin-top:12px}
     if (!localStream) return;
     muted = !muted;
     localStream.getAudioTracks().forEach((t) => { t.enabled = !muted; });
+    lastSound = Date.now(); showMicState();
     $('muteBtn').setAttribute('aria-pressed',String(muted));
     $('muteBtn').classList.toggle('on', muted);
     $('muteBtn').querySelector('.rb').innerHTML = icon(muted ? 'micoff' : 'mic');
@@ -696,7 +973,7 @@ dialog button{width:100%;margin-top:12px}
     updateStates();
   }
   $('muteBtn').addEventListener('click', toggleMute);
-  document.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'ь') && myId && e.target.tagName !== 'INPUT') toggleMute(); });
+  document.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'ь') && myId && !$('chat').open && e.target.tagName !== 'INPUT') toggleMute(); });
 
   async function copyLink() {
     try {
@@ -724,6 +1001,7 @@ dialog button{width:100%;margin-top:12px}
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
   function endCall(message, isErr) {
     clearTimeout(reconnectTimer);
+    resetChat();
     started = null;
     $('manual').hidden = true;
     $('muteBtn').setAttribute('aria-pressed','false');
@@ -737,7 +1015,12 @@ dialog button{width:100%;margin-top:12px}
     selfMeter = null;
     if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
     if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
-    if (keepEl) { keepEl.pause(); keepEl = null; }
+    clearInterval(watchdog);
+    if (keepEl) { keepEl.pause(); keepEl.srcObject = null; keepEl.remove(); keepEl = null; }
+    output?.stream.getTracks().forEach(t => t.stop());
+    micSource = output = null;
+    try { navigator.mediaSession?.setMicrophoneActive?.(false); } catch {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
     if (wl) { wl.release().catch(() => {}); wl = null; }
     try { if (navigator.mediaSession) navigator.mediaSession.playbackState = 'none'; } catch (e) {}
     myId = null; hostId = null; muted = false; localStream = null;
