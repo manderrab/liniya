@@ -1,5 +1,5 @@
 // Сервер сигналинга: помогает участникам найти друг друга.
-// Звук идёт напрямую или через TURN, минуя этот сервер.
+// В резервных комнатах сервер пересылает зашифрованные аудиокадры.
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -146,6 +146,19 @@ wss.on('connection', (ws) => {
       broadcast(room, { type: 'peer-joined', id, name }, id);
       if (hostChanged && room.peers.size > 1) broadcast(room, { type: 'host', id: room.hostId }, id);
 
+    } else if (m.type === 'voice') {
+      const room = rooms.get(ws.roomId);
+      if (!room || !ws.roomId.startsWith('voice-') || room.peers.get(ws.peerId)?.ws !== ws) return;
+      if (!Number.isSafeInteger(m.seq) || m.seq < 1 || typeof m.iv !== 'string' || m.iv.length !== 16 ||
+          typeof m.body !== 'string' || m.body.length !== 1728) return;
+      const now = Date.now();
+      if (!ws.windowStart || now - ws.windowStart >= 1000) { ws.windowStart = now; ws.frames = 0; }
+      if (++ws.frames > 40 || room.peers.get(ws.peerId).muted) return;
+      for (const { ws: dest } of room.peers.values()) {
+        if (dest !== ws && dest.bufferedAmount < 12000) {
+          send(dest, { type: 'voice', from: ws.peerId, seq: m.seq, iv: m.iv, body: m.body });
+        }
+      }
     } else if (m.type === 'signal') {
       const room = rooms.get(ws.roomId);
       const target = room && room.peers.get(m.to);
