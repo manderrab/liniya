@@ -87,9 +87,8 @@ async function run() {
     await pages[0].click('#muteBtn');
     await check();
   } finally {
-    server.kill();
-    turn?.stop();
-    await browser?.close();
+    // Stop media before closing the UDP socket used by node-turn.
+    try { await browser?.close(); } finally { turn?.stop(); server.kill(); }
   }
 }
 run().then(() => process.exit(0), e => { console.error(e); process.exit(1); });
