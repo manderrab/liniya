@@ -11,7 +11,7 @@ async function run() {
     browser = await chromium.launch({executablePath:process.env.CHROMIUM,
       args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
     const pages = [], errors = [];
-    let url = 'http://127.0.0.1:31989/?mode=voice&debug=1';
+    let url = 'http://127.0.0.1:31989/';
     for (const width of [390,1280]) {
       const page = await browser.newPage({viewport:{width,height:820}});
       pages.push(page);
@@ -29,16 +29,27 @@ async function run() {
           return start.apply(this,args);
         };
       });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator,'share',{value:async data => { window.sent = data.url; }});
+        Object.defineProperty(navigator,'clipboard',{value:{writeText:async url => { window.copied = url; }}});
+      });
       await page.goto(url);
-      await page.fill('#name','Test '+width);
+      if (width !== 390) await page.fill('#name','Test '+width);
       if (width === 390) {
+        await page.click('#helpBtn');
+        await page.click('#help button');
         await page.click('#goBtn');
         await page.waitForURL(/\/r\/voice-.*#/);
         url = page.url();
         assert.equal(new URL(url).hash.length,44);
-      }
-      await page.click('#goBtn');
+      } else await page.click('#goBtn');
       await page.waitForSelector('#room');
+      if (width === 390) {
+        await page.click('#inviteBtn');
+        await page.click('#copyBtn');
+        assert(await page.evaluate(() => window.sent === location.href && window.copied === location.href));
+        assert.match(await page.innerText('#stage'), /Гость [0-9]+/);
+      }
     }
     const [a,b] = pages;
     const listen = async () => {
@@ -48,6 +59,8 @@ async function run() {
       }
     };
     await listen();
+    await a.waitForFunction(() => document.querySelector('#clock').innerText.includes(':'));
+    assert.equal(await a.locator('#invite').isVisible(),false);
     await a.click('#muteBtn');
     await b.waitForFunction(() => document.querySelector('#stage').innerText.includes('Микрофон выключен'));
     await a.evaluate(() => window.socket.close());
