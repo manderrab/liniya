@@ -22,6 +22,10 @@ async function run() {
         window.WebSocket = class extends WebSocket {
           constructor(...args) { super(...args); window.socket = this; }
         };
+        window.worklets = 0;
+        window.AudioWorkletNode = class extends AudioWorkletNode {
+          constructor(...args) { super(...args); window.captureNode = this; window.worklets++; }
+        };
         const start = AudioBufferSourceNode.prototype.start;
         window.frames = 0;
         AudioBufferSourceNode.prototype.start = function(...args) {
@@ -59,8 +63,46 @@ async function run() {
       }
     };
     await listen();
+    // All clients see the same server-selected faces.
+    const icons = p => p.locator('.av>span').allTextContents();
+    assert.deepEqual(await icons(a),['🐿️','🧚']);
+    assert.deepEqual(await icons(b),['🧚','🐿️']);
+    await a.click('#chatBtn');
+    await a.fill('#message','Привет! Как звук?');
+    await a.press('#message','Enter');
+    await b.waitForSelector('#badge');
+    await b.click('#chatBtn');
+    await b.getByText('Привет! Как звук?', {exact:false}).first().waitFor();
+    await b.click('#reactions button:nth-child(2)');
+    await a.waitForSelector('.pop',{state:'attached'});
+    const bytes = await b.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width=640;canvas.height=480;
+      const ctx = canvas.getContext('2d');
+      const gradient=ctx.createLinearGradient(0,0,640,480);
+      gradient.addColorStop(0,'#fa7700'); gradient.addColorStop(1,'#150044');
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,640,480);
+      ctx.fillStyle='white';ctx.font='42px sans-serif';ctx.fillText('Линия',235,240);
+      return canvas.toDataURL().split(',')[1];
+    });
+    await b.setInputFiles('#photoFile',{ name:'example.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64') });
+    await b.waitForSelector('#draft img');
+    await b.click('#post');
+    await a.waitForFunction(()=>document.querySelector('#chatLog img')?.naturalWidth===640);
+    await a.click('#chatLog img');
+    await a.click('#viewer button');
+    await b.click('#closeChat');
+    await a.click('#closeChat');
+    assert.equal(await a.locator('#badge').isVisible(),false);
+    await a.waitForFunction(()=>document.querySelector('audio')?.paused===false);
     await a.waitForFunction(() => document.querySelector('#clock').innerText.includes(':'));
     assert.equal(await a.locator('#invite').isVisible(),false);
+    // Interrupt outgoing frames while leaving the signaling socket connected.
+    await a.evaluate(() => { window.originalSocket = window.socket; window.captureNode.port.onmessage = null; });
+    await a.waitForFunction(() => window.worklets > 1, null, {timeout:14000});
+    assert(await a.evaluate(() => window.socket === window.originalSocket));
+    await b.evaluate(() => window.frames = 0);
+    await listen();
     await a.click('#muteBtn');
     await b.waitForFunction(() => document.querySelector('#stage').innerText.includes('Микрофон выключен'));
     await a.evaluate(() => window.socket.close());
