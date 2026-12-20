@@ -53,7 +53,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .slot[data-s=connecting] .dot{background:#f0b429}.slot[data-s=failed] .dot{background:var(--red)}
 .slot.empty .dot,.slot.empty .vol{display:none}
 .crown{font-size:12px;color:var(--pur2);font-weight:500;margin-top:-6px}
-.st{font-size:13px;color:var(--mut);min-height:1.2em}
+.st{max-width:100%;overflow-wrap:anywhere;font-size:13px;color:var(--mut);min-height:1.2em}
 .slot.speaking .st{color:var(--grn)}
 .vol{width:100%;max-width:150px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
 .vol input{width:100%;accent-color:var(--pur);margin:0}
@@ -108,7 +108,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <script>
 (() => {
   const MAX = 3, $ = (id) => document.getElementById(id);
-  let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  const defaultIce = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  let ICE, reconnectTimer, retries = 0;
   const rm = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})$/), roomId = rm ? rm[1] : null;
   const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
   let clientId = null;
@@ -167,22 +168,52 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   }
 
   async function join(name) {
+    if ($('goBtn').disabled) return;
+    $('goBtn').disabled = true;
     myName = name;
     audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume();
     setupBackground();
     setNote(note, 'Включаем микрофон…');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setNote(note, 'Браузер не даёт доступ к микрофону. Откройте сайт по https в современном браузере.', true); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { endCall('Браузер не даёт доступ к микрофону. Откройте сайт по https в современном браузере.', true); return; }
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
-    } catch (e) { setNote(note, 'Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
+    } catch (e) { endCall('Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
     selfMeter = makeMeter(localStream);
-    try { const j = await (await fetch('/ice', { cache: 'no-store' })).json(); if (j && j.iceServers) ICE = { iceServers: j.iceServers }; } catch (e) {}
+    ICE = defaultIce;
+    try {
+      const response = await fetch('/ice', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      const config = await response.json();
+      if (response.ok && config.iceServers?.length) ICE = { iceServers: config.iceServers };
+    } catch { /* Direct connections may still work. */ }
+    if (!localStream) return;
+    const transport = qs.get('transport');
+    if (DEBUG && qs.has('relay') && ['udp', 'tcp', 'tls'].includes(transport)) {
+      ICE = { iceServers: ICE.iceServers.map(server => ({
+        ...server,
+        urls: [server.urls].flat().filter(url => {
+          if (/^turns:/i.test(url)) return transport === 'tls';
+          if (!/^turn:/i.test(url)) return false;
+          return transport === (/transport=tcp/i.test(url) ? 'tcp' : 'udp');
+        })
+      })).filter(server => server.urls.length) };
+    }
+    const turn = ICE.iceServers.some(s => [s.urls].flat().some(url => /^turns?:/i.test(url)));
+    if (qs.has('relay') && !turn) return endCall('Нет подходящего адреса TURN. Проверьте настройки и выбранный транспорт.', true);
     if (qs.has('relay')) ICE = { ...ICE, iceTransportPolicy: 'relay' };
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room: roomId, name, clientId }));
-    ws.onmessage = (ev) => onMessage(JSON.parse(ev.data));
-    ws.onclose = () => { if (myId) setNote($('roomNote'), 'Соединение с сервером потеряно. Обновите страницу, чтобы войти снова.', true); };
-    ws.onerror = () => setNote(note, 'Не удалось подключиться к серверу.', true);
+    setNote($('roomNote'), turn ? '' : 'TURN недоступен. Возможна только прямая связь.', !turn);
+    connectSocket();
+  }
+
+  function connectSocket() {
+    const socket = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId }));
+    socket.onmessage = (ev) => { if (ws === socket) onMessage(JSON.parse(ev.data)); };
+    socket.onclose = () => {
+      if (socket !== ws || !localStream) return;
+      if (retries >= 4) return endCall('Нет связи с сервером. Войдите снова.', true);
+      setNote(myId ? $('roomNote') : note, 'Восстанавливаем соединение…');
+      reconnectTimer = setTimeout(connectSocket, 1000 * 2 ** retries++);
+    };
   }
 
   async function onMessage(m) {
@@ -193,21 +224,28 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     else if (m.type === 'host') { hostId = m.id; render(); }
     else if (m.type === 'mute') { const p = peers.get(m.id); if (p) { p.muted = m.muted; updateStates(); } }
     else if (m.type === 'joined') {
+      if (retries) {
+        for (const id of [...peers.keys()]) removePeer(id);
+        retries = 0;
+        setNote($('roomNote'), '');
+      }
+      if (muted) ws.send(JSON.stringify({ type: 'mute', muted }));
       myId = m.id; hostId = m.hostId;
       lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
-      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); await callPeer(p.id, peer); }
+      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); peer.caller = true; queueOffer(peer); }
       render();
     } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false); beep(660); render(); }
     else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
     else if (m.type === 'signal') { const sp = peers.get(m.from); if (sp) sp.q = sp.q.then(() => onSignal(m.from, m.data)); }
   }
-  const sendSignal = (to, data) => ws.send(JSON.stringify({ type: 'signal', to, data }));
+  const sendSignal = (to, data) => ws?.readyState === 1 && ws.send(JSON.stringify({ type: 'signal', to, data }));
 
   function addPeer(id, name, isMuted) {
-    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), q: Promise.resolve(), caller: false, cand: {}, rp: {}, st: '', rc: 0, err: '', meter: null, gain: null, src: null, el: null };
+    const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), q: Promise.resolve(), caller: false, pending: [], attempts: 0, relay: ICE.iceTransportPolicy === 'relay', cand: {}, rp: {}, st: '', rc: 0, err: '', meter: null, gain: null, src: null, el: null };
     localStream.getTracks().forEach((t) => peer.pc.addTrack(t, localStream));
     peer.pc.onicecandidate = (e) => { if (e.candidate) { const t = e.candidate.type || '?'; peer.cand[t] = (peer.cand[t] || 0) + 1; if (t === 'relay') { const rp = e.candidate.relayProtocol || '?'; peer.rp[rp] = (peer.rp[rp] || 0) + 1; } sendSignal(id, { candidate: e.candidate }); } };
-    peer.pc.onicecandidateerror = (e) => { peer.err = ' err' + e.errorCode; if (DEBUG) updateStates(); };
+    peer.pc.onicecandidateerror = (e) => { const url = ICE.iceServers.flatMap(s => s.urls).indexOf(e.url);
+      peer.err = ' err' + e.errorCode + (url >= 0 ? '@' + (url + 1) : ''); if (DEBUG) updateStates(); };
     peer.pc.oniceconnectionstatechange = () => { if (DEBUG) updateStates(); };
     peer.pc.ontrack = (e) => {
       const stream = e.streams[0];
@@ -221,29 +259,53 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     peer.pc.onconnectionstatechange = () => {
       const s = peer.pc.connectionState;
       peer.state = s === 'connected' ? 'connected' : s === 'failed' ? 'failed' : 'connecting';
-      if (s === 'connected') clearTimeout(peer.timer);
+      clearTimeout(peer.timer);
+      if (s === 'connected') peer.attempts = 0;
+      if (peer.caller && (s === 'failed' || s === 'disconnected')) scheduleRestart(peer);
       updateStates();
-      if (s === 'failed' && peer.caller) callPeer(id, peer, { iceRestart: true }).catch(() => {});
     };
-    peer.timer = setTimeout(() => { if (peer.caller && !peer.relay && peer.pc.connectionState !== 'connected') goRelay(id, peer); }, Number(qs.get('fb')) || 7000);
     peers.set(id, peer);
     return peer;
   }
-  async function goRelay(id, peer) {
-    peer.relay = true;
-    sendSignal(id, { relay: true });
-    try { peer.pc.setConfiguration({ ...ICE, iceTransportPolicy: 'relay' }); await callPeer(id, peer, { iceRestart: true }); } catch (e) { console.warn('relay fallback', e); }
+
+  // ICE already checks direct and relayed routes in parallel. Don't interrupt checking.
+  function scheduleRestart(peer) {
+    if (peer.attempts >= 2) return;
+    peer.timer = setTimeout(() => {
+      if (peers.get(peer.id) !== peer || ws?.readyState !== 1) return;
+      if (!['disconnected', 'failed'].includes(peer.pc.connectionState)) return;
+      if (peer.pc.signalingState !== 'stable') return;
+      peer.attempts++;
+      queueOffer(peer, true);
+    }, peer.pc.connectionState === 'disconnected' ? 5000 : 1500 * (peer.attempts + 1));
   }
-  async function callPeer(id, peer, opts) { peer.caller = true; const o = await peer.pc.createOffer(opts); await peer.pc.setLocalDescription(o); sendSignal(id, { sdp: peer.pc.localDescription }); }
+
+  function queueOffer(peer, restart = false) {
+    peer.q = peer.q.then(async () => {
+      if (peers.get(peer.id) !== peer || peer.pc.signalingState !== 'stable') return;
+      const offer = await peer.pc.createOffer({ iceRestart: restart });
+      await peer.pc.setLocalDescription(offer);
+      sendSignal(peer.id, { sdp: peer.pc.localDescription });
+    }).catch(() => { peer.err = ' offerErr'; });
+  }
+
+  async function acceptCandidate(peer, candidate) {
+    try { await peer.pc.addIceCandidate(candidate); peer.rc++; }
+    catch { peer.err = ' candidateErr'; }
+  }
   async function onSignal(from, data) {
     const peer = peers.get(from);
     if (!peer) return;
-    if (data.relay) { peer.relay = true; try { peer.pc.setConfiguration({ ...ICE, iceTransportPolicy: 'relay' }); } catch (e) {} return; }
+    if (data.relay) return; // Ignore legacy fallback notices.
     try {
       if (data.sdp) {
         await peer.pc.setRemoteDescription(data.sdp);
+        for (const candidate of peer.pending.splice(0)) await acceptCandidate(peer, candidate);
         if (data.sdp.type === 'offer') { const a = await peer.pc.createAnswer(); await peer.pc.setLocalDescription(a); sendSignal(from, { sdp: peer.pc.localDescription }); }
-      } else if (data.candidate) { await peer.pc.addIceCandidate(data.candidate); peer.rc++; }
+      } else if (data.candidate) {
+        if (!peer.pc.remoteDescription || peer.pc.signalingState === 'have-local-offer') peer.pending.push(data.candidate);
+        else await acceptCandidate(peer, data.candidate);
+      }
     } catch (e) { console.warn('signal error', e); peer.err += ' sigErr'; }
   }
   function removePeer(id) {
@@ -315,7 +377,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     if (!p) return '';
     const el = stage.querySelector(`[data-key="${key}"]`);
     let t;
-    if (p.state === 'failed') t = 'Связь потеряна';
+    if (p.state === 'failed') t = 'Нет связи. Проверьте сеть или войдите снова.';
     else if (p.muted) t = 'Микрофон выключен';
     else if (p.state === 'connecting') t = 'Подключается…';
     else t = el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
@@ -335,9 +397,18 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   if (DEBUG) setInterval(async () => {
     for (const p of peers.values()) {
       try {
+        let route = '', audio = 0;
         let n = 0, ok = 0, pr = 0, tx = 0, rx = 0;
-        (await p.pc.getStats()).forEach((x) => { if (x.type === 'candidate-pair') { n++; tx += x.requestsSent || 0; rx += x.responsesReceived || 0; if (x.state === 'succeeded') ok++; if (x.state === 'in-progress') pr++; } });
-        p.st = ` pairs${n} ok${ok} wait${pr} tx${tx} rx${rx}`;
+        const stats = await p.pc.getStats();
+        stats.forEach((x) => {
+          if (x.type === 'inbound-rtp' && x.kind === 'audio') audio += x.packetsReceived || 0;
+          if (x.type === 'transport' && x.selectedCandidatePairId) {
+            const pair = stats.get(x.selectedCandidatePairId);
+            const local = stats.get(pair?.localCandidateId), remote = stats.get(pair?.remoteCandidateId);
+            route = ' ' + [local?.candidateType, remote?.candidateType].join('/') + ' ' + (local?.relayProtocol || local?.protocol || '');
+          }
+          if (x.type === 'candidate-pair') { n++; tx += x.requestsSent || 0; rx += x.responsesReceived || 0; if (x.state === 'succeeded') ok++; if (x.state === 'in-progress') pr++; } });
+        p.st = ` pairs${n} ok${ok} wait${pr} tx${tx} rx${rx} restart${p.attempts} audio${audio}${route}`;
       } catch (e) {}
     }
     updateStates();
@@ -376,6 +447,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
   function endCall(message, isErr) {
+    clearTimeout(reconnectTimer);
+    retries = 0;
+    $('goBtn').disabled = false;
     for (const id of [...peers.keys()]) removePeer(id);
     stopLocal();
     if (selfMeter) selfMeter.stop();
@@ -392,7 +466,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   }
   function leave() { endCall(''); location.href = '/'; }
   $('leaveBtn').addEventListener('click', leave);
-  window.addEventListener('pagehide', () => { if (ws) ws.close(); });
+  window.addEventListener('pagehide', () => { clearTimeout(reconnectTimer); if (ws) { ws.onclose = null; ws.close(); } });
 })();
 </script>
 </body>

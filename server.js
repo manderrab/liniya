@@ -1,5 +1,5 @@
 // Сервер сигналинга: помогает участникам найти друг друга.
-// Сам звук идёт напрямую между браузерами (WebRTC), через сервер он не проходит.
+// Звук идёт напрямую или через TURN, минуя этот сервер.
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -19,21 +19,38 @@ app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ind
 let iceCache = { at: 0, servers: null, region: '' };
 async function fetchTurn(domain, key, region) {
   const url = `https://${domain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}` + (region ? `&region=${encodeURIComponent(region)}` : '');
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
   if (!r.ok) throw new Error('status ' + r.status);
   const j = await r.json();
-  if (!Array.isArray(j) || !j.length) throw new Error('пустой ответ');
+  if (!Array.isArray(j) || !j.some(hasTurn)) throw new Error('пустой ответ');
   return j;
 }
+function hasTurn(server) {
+  return !!server?.username && !!server.credential &&
+    [server.urls].flat().some(url => /^turns?:/i.test(url));
+}
+
+// Optional coturn REST credentials. Only the time-limited password goes to the browser.
+function iceResponse(res, servers = STUN, region = '') {
+  const { BACKUP_TURN_URLS, BACKUP_TURN_SECRET } = process.env;
+  const urls = (BACKUP_TURN_URLS || '').split(',').map(s => s.trim())
+    .filter(url => /^turns?:[^\s]+$/i.test(url));
+  const iceServers = [...servers];
+  if (urls.length && BACKUP_TURN_SECRET) {
+    const username = (Math.floor(Date.now() / 1000) + 3600) + ':' + crypto.randomUUID();
+    const credential = crypto.createHmac('sha1', BACKUP_TURN_SECRET).update(username).digest('base64');
+    iceServers.push({ urls, username, credential });
+  }
+  res.json({ iceServers, turn: iceServers.some(hasTurn), region });
+}
+
 app.get('/ice', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const domain = process.env.METERED_DOMAIN;
   const key = process.env.METERED_API_KEY;
-  if (!domain || !key) return res.json({ iceServers: STUN, turn: false });
+  if (!domain || !key) return iceResponse(res);
   try {
     if (!iceCache.servers || Date.now() - iceCache.at > 10 * 60 * 1000) {
-      // Все участники должны использовать ОДИН И ТОТ ЖЕ TURN-сервер, иначе звук между ними не пройдёт.
-      // Поэтому вместо «ближайшего к каждому» (global) просим фиксированный регион (по умолчанию standard).
       const env = process.env.METERED_REGION;
       const wanted = env === 'default' ? '' : (env || 'standard');
       let servers, used = wanted || 'default';
@@ -47,10 +64,10 @@ app.get('/ice', async (req, res) => {
       }
       iceCache = { at: Date.now(), servers, region: used };
     }
-    res.json({ iceServers: iceCache.servers, turn: true, region: iceCache.region });
+    iceResponse(res, iceCache.servers, iceCache.region);
   } catch (e) {
     console.warn('Не удалось получить TURN:', e.message);
-    res.json({ iceServers: STUN, turn: false });
+    iceResponse(res);
   }
 });
 
