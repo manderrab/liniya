@@ -7,9 +7,6 @@
 <title>Линия: голосовые звонки</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#07050f;--ink:#ece8ff;--mut:#8d86a8;--pur:#8b6cff;--pur2:#b9a4ff;--glass:rgba(255,255,255,.045);--bd:rgba(150,120,255,.2);--red:#e0284f;--grn:#38d97a;font-family:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -23,18 +20,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .brand{display:flex;align-items:center;gap:10px;font-family:Unbounded,sans-serif;font-weight:500;font-size:15px;letter-spacing:.12em}
 .brand svg{width:26px;height:26px}
 .wrap{width:100%;max-width:880px;margin:0 auto;padding:22px 20px;flex:1;display:flex;flex-direction:column}
-/* вход */
-.lobby{margin:auto 0;max-width:440px;padding:28px 0}
-.lobby h1{font-family:Unbounded,sans-serif;font-weight:700;font-size:clamp(44px,12vw,72px);line-height:1;margin:44px 0 12px;background:linear-gradient(120deg,#fff,var(--pur2) 60%,var(--pur));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lobby p{color:var(--mut);font-size:19px;margin:0 0 30px}
-.pill{display:flex;align-items:center;gap:12px;height:56px;padding:0 20px;border-radius:30px;background:var(--glass);border:1px solid var(--bd);color:var(--mut);margin-bottom:14px}
-.pill input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font-size:17px}
-.go{width:100%;height:58px;border:0;border-radius:30px;font-weight:700;font-size:18px;cursor:pointer;background:linear-gradient(90deg,#7a56ff,#9a7cff);color:#fff;box-shadow:0 8px 30px rgba(120,86,255,.4)}
-.go:hover{filter:brightness(1.1)}
-.note{min-height:1.5em;margin-top:14px;color:var(--mut);font-size:15px}
-.note.err{color:#ff7d95}
-.foot{margin-top:40px;color:var(--mut);font-size:13px;display:flex;align-items:center;gap:12px}
-.foot::before{content:"";width:48px;height:1px;background:var(--bd)}
 /* комната */
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .chip{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:20px;background:var(--glass);border:1px solid var(--bd);font-size:14px;color:var(--mut)}
@@ -69,6 +54,83 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:520px){.stage{gap:6px}.nm{font-size:14px}.kick{font-size:11px;padding:4px 8px}}
 @media(prefers-reduced-motion:no-preference){.av{transition:box-shadow .08s linear,outline-color .08s linear}}
+:root{--mut:#b5b4ce;--pur:#9576ff;--bg:#090917;font-family:Arial,system-ui,sans-serif}
+body::before{background:radial-gradient(ellipse at 74% 40%,#23195188,transparent 55%),radial-gradient(ellipse at 0% 100%,#161332,transparent 50%),#090917}
+.wrap{max-width:1220px;padding:clamp(20px,4vw,48px) 6% 20px;min-height:100svh}
+.brand{font-family:Arial,sans-serif;font-size:19px;font-weight:800;letter-spacing:.13em}
+.brand svg{width:32px;height:32px}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.7;cursor:progress}
+a{color:#c3b4ff}
+.lobby{display:flex;flex-direction:column;flex:1}
+.help,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#deddf4;border:1px solid #ffffff27;background:#ffffff06;padding:12px 18px;font-size:14px;border-radius:32px}
+.help:hover,.secondary:hover{background:#ffffff14}
+.help .i{width:17px;height:17px}
+.hero{margin:auto 0;display:grid;grid-template-columns:46% 54%;align-items:center;padding:35px 0}
+.intro{max-width:435px;z-index:1}
+h1{font-size:clamp(54px,6.6vw,88px);line-height:1;letter-spacing:-.058em;margin:0;font-weight:750;color:#faf9ff}
+h1 span{display:block;color:#b5a3ff;background:linear-gradient(110deg,#c1a8ff 12%,#9a88ff 53%,#71deff);background-clip:text;-webkit-text-fill-color:transparent;padding-bottom:5px}
+#lt{font-size:clamp(16px,1.45vw,19px);line-height:1.55;color:var(--mut);margin:17px 0 30px;text-wrap:pretty;max-width:380px}
+.pill,.go{display:flex;align-items:center;gap:12px;min-height:60px;border-radius:18px;width:100%;font-size:17px}
+.pill{padding:0 20px;background:#ffffff08;border:1px solid #ffffff2b;margin-bottom:12px;color:#b9b4d7}
+.pill:focus-within{border-color:#b39cff}
+.pill input{background:none;outline:none;border:none;width:100%;min-width:0;color:white}
+.pill input::placeholder{color:#a7a5bf}
+.go{border:1px solid #c9b9ff4f;justify-content:center;font-weight:700;color:white;background:linear-gradient(110deg,#8952ef,#6245e9);box-shadow:0 9px 36px #6646eb36}
+.go:hover{filter:brightness(1.12)}
+#goBtn svg{fill:white;stroke-width:1}
+.note{margin-top:12px;color:var(--mut);font-size:14px;line-height:1.45}
+.note:empty{margin:0}
+.note.err{color:#ffa4b6}
+.facts{display:flex;gap:22px;align-items:center;color:#bbb8d2;font-size:14px;margin-top:22px}
+.facts span{display:flex;align-items:center;gap:7px}
+.facts .i{color:#b4a1ff;width:18px;height:18px}
+#art{width:min(112%,73svh);margin:auto;aspect-ratio:1;pointer-events:none}
+dialog{background:#18162b;border:1px solid #ffffff27;border-radius:24px;padding:28px;color:white;width:min(410px,90vw);line-height:1.55}
+dialog h2{margin:0;font-size:23px}
+dialog p,dialog ol{color:#ccc9e2}
+dialog ol{padding-left:22px}
+dialog li{margin:10px 0}
+dialog::backdrop{background:#050411c9}
+dialog button{width:100%;margin-top:12px}
+#room{width:min(900px,100%);margin:auto;min-height:0}
+#room .stage{display:flex;justify-content:center;align-items:flex-start;gap:clamp(14px,5vw,55px);margin:auto 0;flex:0 0 auto}
+.slot{width:min(215px,100%);flex:0 1 215px}
+#room .av{font-family:inherit}
+#roomNote{min-height:2em}
+#clock{font-variant-numeric:tabular-nums;color:#c4c0dc}
+.invite{text-align:center;margin:0 auto auto;width:min(400px,100%)}
+.invite h2{font-size:clamp(22px,4vw,30px);letter-spacing:-.03em;margin:0 0 8px}
+.invite p{line-height:1.5;color:var(--mut);margin:0 0 18px}
+#inviteBtn{margin:auto;width:auto;min-height:50px;padding:0 23px;font-size:16px}
+#manual{background:#111025;border:1px solid #7568b3;padding:10px;border-radius:12px;width:100%}
+[hidden]{display:none!important}
+#room .ctl{min-height:76px}
+#room .bar{margin-top:22px}
+@media(max-width:740px){
+ .wrap{padding:18px 18px 12px}
+ .brand{font-size:16px;gap:6px}
+ .help{padding:10px 12px;font-size:13px}
+ .hero{display:flex;flex-direction:column-reverse;justify-content:center;gap:10px;padding:14px 0 26px}
+ .intro{width:100%;max-width:420px;text-align:center}
+ #art{width:min(66vw,31svh,260px);margin:-4px 0}
+ h1{font-size:clamp(39px,10.6vw,56px)}
+ h1 span{display:inline}
+ #lt{font-size:16px;margin:12px auto 22px;max-width:330px}
+ .facts{gap:15px;justify-content:center;font-size:13px}
+ .pill,.go{min-height:55px}
+ #room .stage{gap:10px}
+ #room .stage.trio{flex-direction:column;align-items:stretch;gap:16px;padding:18px 0}
+ .trio .slot{width:100%;display:grid;flex:auto;grid-template-columns:60px 1fr auto;gap:4px 12px;text-align:left}
+ .trio .av{grid-column:1;grid-row:1/5;font-size:22px}
+ .trio .nm,.trio .st,.trio .crown,.trio .vol{grid-column:2;min-width:0;margin:0}
+ .trio .kick{grid-column:3;grid-row:1/5}
+ #room .kick{min-height:36px}
+ #room .vol input{height:28px}
+ #room .bar{gap:12px}
+ .chip{padding:8px 10px}
+}
+@media(max-height:610px){#art{display:none}.hero{grid-template-columns:1fr;justify-items:center}#room .av{max-width:82px}#room .stage{padding:12px 0}}
 </style>
 </head>
 <body>
@@ -79,28 +141,53 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
 <symbol id="user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
 <symbol id="logo" viewBox="0 0 28 28"><g fill="#8b6cff"><rect x="2" y="11" width="2.6" height="6" rx="1.3"/><rect x="7" y="7" width="2.6" height="14" rx="1.3"/><rect x="12" y="3" width="2.6" height="22" rx="1.3"/><rect x="17" y="8" width="2.6" height="12" rx="1.3"/><rect x="22" y="11" width="2.6" height="6" rx="1.3"/></g></symbol>
+<symbol id="handset" viewBox="0 0 24 24"><path d="M22 17v3a2 2 0 0 1-2.2 2A20 20 0 0 1 2 4.2 2 2 0 0 1 4 2h3l2 5-2 2a16 16 0 0 0 8 8l2-2z"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2q0-4 5-4h4q5 0 5 4v2M16 4q6 4 0 8M18 15q4 1 4 6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2q-2 1-2 3m0 3v.1"/></symbol>
 </defs></svg>
 <div class="wrap">
   <section id="lobby" class="lobby">
-    <div class="brand"><svg><use href="#logo"/></svg>ЛИНИЯ</div>
-    <h1>ЛИНИЯ</h1>
-    <p id="lt">Голосовые звонки. Просто.</p>
-    <label class="pill"><svg class="i"><use href="#user"/></svg><span class="sr">Ваше имя</span><input id="name" maxlength="24" autocomplete="nickname" placeholder="Твой ник"></label>
-    <button class="go" id="goBtn"><span id="goTxt">Создать комнату</span> →</button>
-    <div class="note" id="note" role="status"></div>
-    <div class="foot">Линия: ближе, чем кажется.</div>
+    <div class="top">
+      <div class="brand"><svg><use href="#logo"/></svg>ЛИНИЯ</div>
+      <button id="helpBtn" class="help"><svg class="i"><use href="#question"/></svg>Как позвонить?</button>
+    </div>
+    <div class="hero">
+      <div class="intro">
+        <h1 id="heading">Звонок <span>по ссылке</span></h1>
+        <p id="lt">Начните разговор и отправьте ссылку друзьям. Они подключатся в браузере.</p>
+        <label class="pill"><svg class="i"><use href="#user"/></svg><span class="sr">Ваше имя</span><input id="name" maxlength="24" autocomplete="nickname" placeholder="Ваше имя (необязательно)"></label>
+        <button class="go" id="goBtn"><svg class="i"><use href="#handset"/></svg><span id="goTxt">Начать звонок</span></button>
+        <div class="note" id="note" role="status"></div>
+        <div class="facts"><span><svg class="i"><use href="#users"/></svg>До 3 человек</span><span><svg class="i"><use href="#check"/></svg>Без регистрации</span></div>
+      </div>
+      <canvas id="art" aria-hidden="true"></canvas>
+    </div>
+    <dialog id="help">
+      <h2>Как позвонить?</h2>
+      <ol><li>Нажмите «Начать звонок» или «Подключиться» и разрешите доступ к микрофону.</li><li>Если вы создали звонок, отправьте полную ссылку собеседнику. По ней можно войти в разговор.</li><li>Когда собеседник подключится, вы услышите сигнал.</li></ol>
+      <p id="modeInfo">Звук шифруется в браузере и передаётся через сервер. В этом режиме расходуется больше трафика.</p>
+      <a id="otherMode" href="/?mode=rtc">Создать звонок через WebRTC</a>
+      <form method="dialog"><button class="secondary">Понятно</button></form>
+    </dialog>
   </section>
   <section id="room" class="hidden" style="flex:1;flex-direction:column">
     <div class="top">
       <div class="brand"><svg><use href="#logo"/></svg>ЛИНИЯ</div>
-      <div class="chip"><svg class="i" style="width:18px;height:18px"><use href="#user"/></svg><span id="count"></span></div>
+      <span id="clock"></span><div class="chip"><svg class="i" style="width:18px;height:18px"><use href="#user"/></svg><span id="count"></span></div>
     </div>
     <div class="stage" id="stage"></div>
+    <div class="invite" id="invite">
+      <h2>Пригласите друзей</h2>
+      <p>В звонок можно добавить ещё двоих.</p>
+      <button id="inviteBtn" class="go"><svg class="i"><use href="#link"/></svg><span id="inviteText">Скопировать ссылку</span></button>
+    </div>
     <div class="bar">
       <button class="ctl" id="muteBtn"><span class="rb"><svg class="i"><use href="#mic"/></svg></span><span id="muteTxt">Микрофон</span></button>
-      <button class="ctl" id="copyBtn"><span class="rb"><svg class="i"><use href="#link"/></svg></span>Пригласить</button>
+      <button class="ctl" id="copyBtn"><span class="rb"><svg class="i"><use href="#link"/></svg></span>Ссылка</button>
       <button class="ctl hang" id="leaveBtn"><span class="rb"><svg class="i" style="width:28px;height:28px"><use href="#phone"/></svg></span>Выйти</button>
     </div>
+    <input id="manual" hidden readonly aria-label="Ссылка на звонок">
     <div class="note" id="roomNote" role="status" style="text-align:center"></div>
   </section>
 </div>
@@ -110,38 +197,84 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   const MAX = 3, $ = (id) => document.getElementById(id);
   const defaultIce = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   let ICE, reconnectTimer, retries = 0;
-  const rm = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})$/), roomId = rm ? rm[1] : null;
+  const rm = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})$/);
+  let roomId = rm ? rm[1] : null;
   const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
   let clientId = null;
   try { clientId = sessionStorage.getItem('liniya-cid'); } catch (e) {}
   if (!clientId) { clientId = rnd(24); try { sessionStorage.setItem('liniya-cid', clientId); } catch (e) {} }
   const lobby = $('lobby'), roomEl = $('room'), note = $('note'), nameIn = $('name'), stage = $('stage');
   try { nameIn.value = localStorage.getItem('liniya-name') || ''; } catch (e) {}
-  if (roomId) { $('lt').textContent = 'Вас позвали в звонок'; $('goTxt').textContent = 'Подключиться'; }
   const qs = new URLSearchParams(location.search), DEBUG = qs.has('debug');
-  const voice = roomId ? roomId.startsWith('voice-') : qs.get('mode') === 'voice';
-  if (voice) {
-    $('lt').textContent = 'Резервный звонок через сервер. Делитесь полной ссылкой только с участниками.';
-    if (!roomId) $('goTxt').textContent = 'Создать резервную комнату';
-  } else if (!roomId) {
-    const link = document.createElement('a');
-    link.href = '/?mode=voice';
-    link.textContent = 'Проблемы со связью? Резервный звонок';
-    link.style.cssText = 'display:block;color:#cebcff;margin-top:16px;font-size:14px';
-    $('goBtn').after(link);
+  const voice = roomId ? roomId.startsWith('voice-') : qs.get('mode') !== 'rtc' && !qs.has('relay');
+  function showInvitation() {
+    $('heading').innerHTML = 'Вас <span>пригласили</span>';
+    $('lt').textContent = 'Чтобы войти в разговор, разрешите доступ к микрофону.';
+    $('goTxt').textContent = 'Подключиться';
+    $('otherMode').hidden = true;
   }
+  if (roomId) showInvitation();
+  if (!voice) {
+    $('modeInfo').textContent = 'Режим WebRTC. Если нет связи, создайте новый звонок через сервер.';
+    $('otherMode').href = '/';
+    $('otherMode').textContent = 'Звонок через сервер';
+    if (!roomId) $('lt').textContent = 'Звонок через WebRTC. Для подключения отправьте друзьям ссылку.';
+  }
+  $('helpBtn').onclick = () => $('help').showModal();
+  if (navigator.share) $('inviteText').textContent = 'Поделиться ссылкой';
+  // Draw only on resize. The rings cost no animation frames during a call.
+  function drawMark() {
+    const canvas = $('art'), width = canvas.clientWidth;
+    if (!width || canvas.dataset.width === String(width)) return;
+    canvas.dataset.width = width;
+    canvas.width = canvas.height = Math.min(1500, width * devicePixelRatio);
+    const ctx = canvas.getContext('2d'), scale = canvas.width / 600;
+    ctx.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2);
+    const glow = ctx.createRadialGradient(0,0,10,0,0,300);
+    glow.addColorStop(0,'#6140d946'); glow.addColorStop(.54,'#5823ff42'); glow.addColorStop(1,'#4827dd00');
+    ctx.fillStyle = glow; ctx.fillRect(-300,-300,600,600);
+    const gradient = ctx.createLinearGradient(-180,165,190,-160);
+    ['#f68eff','#9561ff','#624bff','#50deff'].forEach((color,i)=>gradient.addColorStop(i/3,color));
+    ctx.strokeStyle = gradient;
+    for (let j=0;j<90;j++) {
+      const t=j/89, phase=t*Math.PI*2;
+      ctx.globalAlpha=.27+.24*Math.cos(phase)**2;
+      ctx.lineWidth=.85;
+      ctx.beginPath();
+      for (let i=0;i<=400;i++) {
+        const a=i/400*Math.PI*2;
+        const radius=179+31*Math.cos(3*a+phase)+37*Math.sin(2*a-phase)+18*Math.cos(5*a+phase+.7);
+        ctx.lineTo(radius*Math.cos(a),radius*Math.sin(a));
+      }
+      ctx.closePath();ctx.stroke();
+    }
+    ctx.lineCap='round';ctx.lineWidth=11;ctx.globalAlpha=1;
+    ctx.shadowColor='#9b81ff';ctx.shadowBlur=16*scale;
+    [12,35,65,112,54,88,36,14].forEach((height,i)=>{
+      const x=(i-3.5)*20;
+      ctx.strokeStyle=i<3?'#d8c8ff':i>5?'#b8eaff':'#ffffff';
+      ctx.beginPath();ctx.moveTo(x,-height/2);ctx.lineTo(x,height/2);ctx.stroke();
+    });
+  }
+  drawMark();
+  window.addEventListener('resize',drawMark);
   const setNote = (el, t, err) => { el.textContent = t || ''; el.classList.toggle('err', !!err); };
   const icon = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
 
   $('goBtn').addEventListener('click', () => {
-    const name = nameIn.value.trim();
-    if (!name) { setNote(note, 'Введите ник, чтобы другие видели, кто говорит.', true); nameIn.focus(); return; }
-    try { localStorage.setItem('liniya-name', name); } catch (e) {}
-    if (!roomId) { location.href = voice ? newVoiceLink() : '/r/' + rnd(8) + location.search; return; }
+    const chosen = nameIn.value.trim();
+    const name = chosen || 'Гость ' + (crypto.getRandomValues(new Uint16Array(1))[0] % 900 + 100);
+    try { localStorage.setItem('liniya-name', chosen); } catch (e) {}
+    if (!roomId) {
+      const url = voice ? newVoiceLink() : '/r/' + rnd(12) + location.search;
+      history.replaceState(null, '', url);
+      roomId = location.pathname.slice(3);
+      showInvitation();
+    }
     if (voice && !/^#[a-zA-Z0-9_-]{43}$/.test(location.hash)) {
       return setNote(note, 'Нужна полная ссылка с ключом после #. Попросите новое приглашение.', true);
     }
-    join(name);
+    join(name).catch(() => endCall('Не удалось начать звонок. Откройте ссылку в браузере и попробуйте снова.', true));
   });
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('goBtn').click(); });
 
@@ -187,16 +320,17 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     myName = name;
     audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume();
     setupBackground();
-    setNote(note, 'Включаем микрофон…');
+    setNote(note, 'Разрешите доступ к микрофону…');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { endCall('Браузер не даёт доступ к микрофону. Откройте сайт по https в современном браузере.', true); return; }
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     } catch (e) { endCall('Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
+    setNote(note, 'Подключаемся…');
     selfMeter = makeMeter(localStream);
     if (voice) {
       try { await startVoice(); }
-      catch { return endCall('Не удалось запустить резервный звук. Откройте ссылку в актуальном браузере.', true); }
-      setNote($('roomNote'), 'Резервный режим · звук через сервер');
+      catch { return endCall('Не удалось включить звук. Откройте ссылку в актуальном браузере.', true); }
+      setNote($('roomNote'), '');
       return connectSocket();
     }
     ICE = defaultIce;
@@ -298,6 +432,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
   function connectSocket() {
     const socket = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    const deadline = setTimeout(() => {
+      if (socket.readyState === WebSocket.CONNECTING) socket.close();
+    }, 10000);
+    socket.addEventListener('open', () => clearTimeout(deadline));
+    socket.addEventListener('close', () => clearTimeout(deadline));
     socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId }));
     socket.onmessage = (ev) => { if (ws === socket) onMessage(JSON.parse(ev.data)); };
     socket.onclose = () => {
@@ -323,6 +462,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       }
       if (muted) ws.send(JSON.stringify({ type: 'mute', muted }));
       myId = m.id; hostId = m.hostId;
+      cancelAnimationFrame(animation);
+      animation = requestAnimationFrame(tick);
       lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
       for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); if (!voice) { peer.caller = true; queueOffer(peer); } }
       render();
@@ -442,6 +583,14 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     el.querySelector('.who').textContent = name;
     return el;
   }
+  let started = null;
+  function updateClock() {
+    if (!myId) return;
+    if (!started && [...peers.values()].some(p => p.state === 'connected')) started = Date.now();
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    $('clock').textContent = started ? [Math.floor(seconds/60),seconds%60].map(n => String(n).padStart(2,'0')).join(':') : '';
+  }
+  setInterval(updateClock,1000);
   function render() {
     stage.innerHTML = '';
     const me = card('me', myName + ' (вы)', false);
@@ -466,7 +615,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       }
       stage.appendChild(c);
     }
-    for (let i = peers.size + 1; i < MAX; i++) { const e = card('e' + i, 'Свободно', true); e.querySelector('.st').textContent = 'Отправьте ссылку'; stage.appendChild(e); }
+    $('invite').hidden = peers.size > 0;
+    stage.classList.toggle('trio', peers.size === 2);
+    $('copyBtn').hidden = peers.size === 2 || (!peers.size && !navigator.share);
+    if (!peers.size) started = null;
+    updateClock();
     const n = peers.size + 1;
     $('count').textContent = `${n} из ${MAX}`;
     updateStates();
@@ -527,14 +680,15 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     };
     if (selfMeter && myId) apply('me', muted ? 0 : selfMeter.level());
     for (const p of peers.values()) if (p.meter) apply(p.id, p.muted ? 0 : p.meter.level());
-    requestAnimationFrame(tick);
+    if (myId) animation = requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+  let animation;
 
   function toggleMute() {
     if (!localStream) return;
     muted = !muted;
     localStream.getAudioTracks().forEach((t) => { t.enabled = !muted; });
+    $('muteBtn').setAttribute('aria-pressed',String(muted));
     $('muteBtn').classList.toggle('on', muted);
     $('muteBtn').querySelector('.rb').innerHTML = icon(muted ? 'micoff' : 'mic');
     $('muteTxt').textContent = muted ? 'Выключен' : 'Микрофон';
@@ -544,14 +698,35 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   $('muteBtn').addEventListener('click', toggleMute);
   document.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'ь') && myId && e.target.tagName !== 'INPUT') toggleMute(); });
 
-  $('copyBtn').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(location.href); setNote($('roomNote'), 'Ссылка скопирована. Отправьте её тем, кого хотите позвать.'); }
-    catch (e) { setNote($('roomNote'), 'Скопируйте ссылку из адресной строки браузера.'); }
-  });
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      $('manual').hidden = true;
+      setNote($('roomNote'), 'Ссылка скопирована. Отправьте её собеседнику.');
+    } catch {
+      const field = $('manual');
+      field.hidden = false;
+      field.value = location.href;
+      field.focus();
+      field.select();
+      setNote($('roomNote'), 'Скопируйте выделенную ссылку целиком.');
+    }
+  }
+  $('copyBtn').onclick = copyLink;
+  $('inviteBtn').onclick = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Линия', url: location.href }); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    await copyLink();
+  };
 
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
   function endCall(message, isErr) {
     clearTimeout(reconnectTimer);
+    started = null;
+    $('manual').hidden = true;
+    $('muteBtn').setAttribute('aria-pressed','false');
     retries = 0;
     $('goBtn').disabled = false;
     for (const id of [...peers.keys()]) removePeer(id);
@@ -560,7 +735,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     stopLocal();
     if (selfMeter) selfMeter.stop();
     selfMeter = null;
-    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
     if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
     if (keepEl) { keepEl.pause(); keepEl = null; }
     if (wl) { wl.release().catch(() => {}); wl = null; }
@@ -569,8 +744,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     $('muteBtn').classList.remove('on'); $('muteBtn').querySelector('.rb').innerHTML = icon('mic'); $('muteTxt').textContent = 'Микрофон';
     roomEl.classList.add('hidden'); roomEl.style.display = ''; lobby.classList.remove('hidden');
     setNote(note, message, isErr);
+    drawMark();
   }
-  function leave() { endCall(''); location.href = '/'; }
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && myId) location.reload();
+  });
+  function leave() { endCall(''); location.replace('/'); }
   $('leaveBtn').addEventListener('click', leave);
   window.addEventListener('pagehide', () => { clearTimeout(reconnectTimer); if (ws) { ws.onclose = null; ws.close(); } });
 })();
