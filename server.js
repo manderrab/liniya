@@ -106,6 +106,7 @@ wss.on('connection', (ws) => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
 
+    if (!m || typeof m !== 'object') return;
     if (m.type === 'join') {
       if (ws.roomId) return;
       const roomId = String(m.room || '');
@@ -137,15 +138,31 @@ wss.on('connection', (ws) => {
       const id = crypto.randomBytes(6).toString('hex');
       ws.peerId = id;
       ws.roomId = roomId;
-      const peers = [...room.peers.entries()].map(([pid, p]) => ({ id: pid, name: p.name, muted: !!p.muted }));
-      room.peers.set(id, { ws, name, clientId, muted: false });
+      const peers = [...room.peers.entries()].map(([pid, p]) => ({ id: pid, name: p.name, muted: !!p.muted, avatar: p.avatar }));
+      const free = [0,1,2].filter(slot => !peers.some(p => p.avatar === slot));
+      const avatar = free.includes(m.avatar) ? m.avatar : free[0];
+      room.peers.set(id, { ws, name, clientId, avatar, muted: false });
       const hostChanged = wasHost || room.peers.size === 1 || !room.hostId;
       if (hostChanged) room.hostId = id;
 
-      send(ws, { type: 'joined', id, peers, hostId: room.hostId });
-      broadcast(room, { type: 'peer-joined', id, name }, id);
+      send(ws, { type: 'joined', id, peers, avatar, hostId: room.hostId });
+      broadcast(room, { type: 'peer-joined', id, name, avatar }, id);
       if (hostChanged && room.peers.size > 1) broadcast(room, { type: 'host', id: room.hostId }, id);
 
+    } else if (m.type === 'chat') {
+      const room = rooms.get(ws.roomId);
+      if (!room || room.peers.get(ws.peerId)?.ws !== ws) return;
+      if (typeof m.body !== 'string' || m.body.length > 6400 ||
+          typeof m.token !== 'string' || !/^[a-z0-9-]{8,40}$/.test(m.token) ||
+          !Number.isInteger(m.total) || m.total < 1 || m.total > 72 ||
+          !Number.isInteger(m.index) || m.index < 0 || m.index >= m.total) return;
+      if (!ws.chatStart || Date.now() - ws.chatStart >= 1000) { ws.chatStart = Date.now(); ws.chunks = 0; }
+      if (++ws.chunks > 40) return;
+      for (const { ws: dest } of room.peers.values()) {
+        if (dest !== ws && dest.bufferedAmount < 48000) send(dest, {
+          type: 'chat', from: ws.peerId, token: m.token, index: m.index, total: m.total, body: m.body
+        });
+      }
     } else if (m.type === 'voice') {
       const room = rooms.get(ws.roomId);
       if (!room || !ws.roomId.startsWith('voice-') || room.peers.get(ws.peerId)?.ws !== ws) return;
@@ -154,6 +171,7 @@ wss.on('connection', (ws) => {
       const now = Date.now();
       if (!ws.windowStart || now - ws.windowStart >= 1000) { ws.windowStart = now; ws.frames = 0; }
       if (++ws.frames > 40 || room.peers.get(ws.peerId).muted) return;
+      ws.voiceAt = now;
       for (const { ws: dest } of room.peers.values()) {
         if (dest !== ws && dest.bufferedAmount < 12000) {
           send(dest, { type: 'voice', from: ws.peerId, seq: m.seq, iv: m.iv, body: m.body });
@@ -193,6 +211,12 @@ setInterval(() => {
     if (!ws.isAlive) { ws.terminate(); continue; }
     ws.isAlive = false;
     ws.ping();
+    // Hidden tabs can defer their local timers. Ask for an audio check if frames stop.
+    const room = rooms.get(ws.roomId);
+    if (room?.peers.size > 1 && ws.roomId.startsWith('voice-') &&
+        !room.peers.get(ws.peerId)?.muted && Date.now() - (ws.voiceAt || 0) > 4000) {
+      send(ws, { type: 'check-audio' });
+    }
   }
 }, 10000);
 
