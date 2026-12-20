@@ -16,7 +16,15 @@ app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ind
 
 // Список серверов для соединения. Если заданы METERED_DOMAIN и METERED_API_KEY,
 // добавляется TURN-сервер: он нужен тем, у кого прямое соединение невозможно (например, мобильный интернет).
-let iceCache = { at: 0, servers: null };
+let iceCache = { at: 0, servers: null, region: '' };
+async function fetchTurn(domain, key, region) {
+  const url = `https://${domain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}` + (region ? `&region=${encodeURIComponent(region)}` : '');
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('status ' + r.status);
+  const j = await r.json();
+  if (!Array.isArray(j) || !j.length) throw new Error('пустой ответ');
+  return j;
+}
 app.get('/ice', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const domain = process.env.METERED_DOMAIN;
@@ -24,11 +32,22 @@ app.get('/ice', async (req, res) => {
   if (!domain || !key) return res.json({ iceServers: STUN, turn: false });
   try {
     if (!iceCache.servers || Date.now() - iceCache.at > 10 * 60 * 1000) {
-      const r = await fetch(`https://${domain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`);
-      if (!r.ok) throw new Error('status ' + r.status);
-      iceCache = { at: Date.now(), servers: await r.json() };
+      // Все участники должны использовать ОДИН И ТОТ ЖЕ TURN-сервер, иначе звук между ними не пройдёт.
+      // Поэтому вместо «ближайшего к каждому» (global) просим фиксированный регион (по умолчанию standard).
+      const env = process.env.METERED_REGION;
+      const wanted = env === 'default' ? '' : (env || 'standard');
+      let servers, used = wanted || 'default';
+      try {
+        servers = await fetchTurn(domain, key, wanted);
+      } catch (e) {
+        if (!wanted) throw e;
+        console.warn(`Регион ${wanted} не подошёл (${e.message}), беру настройки по умолчанию`);
+        servers = await fetchTurn(domain, key, '');
+        used = 'default';
+      }
+      iceCache = { at: Date.now(), servers, region: used };
     }
-    res.json({ iceServers: iceCache.servers, turn: true });
+    res.json({ iceServers: iceCache.servers, turn: true, region: iceCache.region });
   } catch (e) {
     console.warn('Не удалось получить TURN:', e.message);
     res.json({ iceServers: STUN, turn: false });
