@@ -119,6 +119,17 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   try { nameIn.value = localStorage.getItem('liniya-name') || ''; } catch (e) {}
   if (roomId) { $('lt').textContent = 'Вас позвали в звонок'; $('goTxt').textContent = 'Подключиться'; }
   const qs = new URLSearchParams(location.search), DEBUG = qs.has('debug');
+  const voice = roomId ? roomId.startsWith('voice-') : qs.get('mode') === 'voice';
+  if (voice) {
+    $('lt').textContent = 'Резервный звонок через сервер. Делитесь полной ссылкой только с участниками.';
+    if (!roomId) $('goTxt').textContent = 'Создать резервную комнату';
+  } else if (!roomId) {
+    const link = document.createElement('a');
+    link.href = '/?mode=voice';
+    link.textContent = 'Проблемы со связью? Резервный звонок';
+    link.style.cssText = 'display:block;color:#cebcff;margin-top:16px;font-size:14px';
+    $('goBtn').after(link);
+  }
   const setNote = (el, t, err) => { el.textContent = t || ''; el.classList.toggle('err', !!err); };
   const icon = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
 
@@ -126,7 +137,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     const name = nameIn.value.trim();
     if (!name) { setNote(note, 'Введите ник, чтобы другие видели, кто говорит.', true); nameIn.focus(); return; }
     try { localStorage.setItem('liniya-name', name); } catch (e) {}
-    if (!roomId) { location.href = '/r/' + rnd(8) + location.search; return; }
+    if (!roomId) { location.href = voice ? newVoiceLink() : '/r/' + rnd(8) + location.search; return; }
+    if (voice && !/^#[a-zA-Z0-9_-]{43}$/.test(location.hash)) {
+      return setNote(note, 'Нужна полная ссылка с ключом после #. Попросите новое приглашение.', true);
+    }
     join(name);
   });
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('goBtn').click(); });
@@ -179,6 +193,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     } catch (e) { endCall('Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
     selfMeter = makeMeter(localStream);
+    if (voice) {
+      try { await startVoice(); }
+      catch { return endCall('Не удалось запустить резервный звук. Откройте ссылку в актуальном браузере.', true); }
+      setNote($('roomNote'), 'Резервный режим · звук через сервер');
+      return connectSocket();
+    }
     ICE = defaultIce;
     try {
       const response = await fetch('/ice', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
@@ -202,6 +222,78 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     if (qs.has('relay')) ICE = { ...ICE, iceTransportPolicy: 'relay' };
     setNote($('roomNote'), turn ? '' : 'TURN недоступен. Возможна только прямая связь.', !turn);
     connectSocket();
+  }
+
+  // Dedicated rooms use the invitation fragment as a shared audio key.
+  let voiceKey, capture, frameNumber = 0;
+  const encode = bytes => btoa(String.fromCharCode(...bytes));
+  const decode = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
+  const header = (id, seq) => new TextEncoder().encode(roomId + '/' + id + '/' + seq);
+  function newVoiceLink() {
+    const secret = encode(crypto.getRandomValues(new Uint8Array(32)))
+      .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    return '/r/voice-' + rnd(20) + location.search + '#' + secret;
+  }
+
+  async function startVoice() {
+    const raw = decode(location.hash.slice(1).replaceAll('-', '+').replaceAll('_', '/'));
+    voiceKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    await audioCtx.audioWorklet.addModule('/voice-worklet.js');
+    capture = new AudioWorkletNode(audioCtx, 'voice-capture');
+    audioCtx.createMediaStreamSource(localStream).connect(capture);
+    capture.connect(audioCtx.destination); // The worklet outputs silence locally.
+    capture.port.onmessage = ({ data }) => transmit(data).catch(() => {
+      if (voiceKey) setNote($('roomNote'), 'Ошибка отправки звука. Войдите снова.', true);
+    });
+  }
+
+  async function transmit(data) {
+    const socket = ws, sender = myId;
+    if (!sender || muted || !peers.size || socket?.readyState !== 1 || socket.bufferedAmount > 12000) return;
+    const seq = ++frameNumber, iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: header(sender, seq) }, voiceKey, data);
+    if (!muted && socket === ws && socket.readyState === 1 && sender === myId && voiceKey) {
+      socket.send(JSON.stringify({ type: 'voice', seq, iv: encode(iv), body: encode(new Uint8Array(cipher)) }));
+    }
+  }
+
+  function addListener(id, name, isMuted) {
+    const gain = audioCtx.createGain();
+    gain.connect(audioCtx.destination);
+    const p = { id, name, muted: isMuted, gain, vol: 1, state: 'connecting', next: 0,
+      last: 0, received: 0, level: 0, q: Promise.resolve(), meter: { level: () => p.level, stop() {} } };
+    peers.set(id, p);
+    return p;
+  }
+
+  async function playVoice(p, m) {
+    if (m.seq <= p.last || peers.get(p.id) !== p) return;
+    const data = await crypto.subtle.decrypt({
+      name: 'AES-GCM', iv: decode(m.iv), additionalData: header(p.id, m.seq)
+    }, voiceKey, decode(m.body));
+    if (peers.get(p.id) !== p || data.byteLength !== 1280) return;
+    p.last = m.seq;
+    p.received++;
+    p.state = 'connected';
+    clearTimeout(p.timer);
+    p.timer = setTimeout(() => { p.level = 0; p.state = 'connecting'; updateStates(); }, 2500);
+    const now = audioCtx.currentTime;
+    if (p.next > now + 0.32 || p.muted) return;
+    const pcm = new Int16Array(data), buffer = audioCtx.createBuffer(1, pcm.length, 16000);
+    const out = buffer.getChannelData(0);
+    let sum = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      out[i] = pcm[i] / 32768;
+      sum += out[i] ** 2;
+    }
+    p.level = Math.min(1, Math.sqrt(sum / pcm.length) * 5);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(p.gain);
+    if (p.next < now + 0.005) p.next = now + 0.10;
+    source.start(p.next);
+    p.next += buffer.duration;
+    if (p.received === 1 || p.received % 10 === 0) updateStates();
   }
 
   function connectSocket() {
@@ -232,15 +324,23 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       if (muted) ws.send(JSON.stringify({ type: 'mute', muted }));
       myId = m.id; hostId = m.hostId;
       lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
-      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); peer.caller = true; queueOffer(peer); }
+      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); if (!voice) { peer.caller = true; queueOffer(peer); } }
       render();
     } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false); beep(660); render(); }
     else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
-    else if (m.type === 'signal') { const sp = peers.get(m.from); if (sp) sp.q = sp.q.then(() => onSignal(m.from, m.data)); }
+    else if (voice && m.type === 'voice') {
+      const p = peers.get(m.from);
+      if (p) p.q = p.q.then(() => playVoice(p, m)).catch(() => {
+        p.state = 'failed';
+        if (!p.badKey) { p.badKey = true; updateStates(); }
+      });
+    }
+    else if (!voice && m.type === 'signal') { const sp = peers.get(m.from); if (sp) sp.q = sp.q.then(() => onSignal(m.from, m.data)); }
   }
   const sendSignal = (to, data) => ws?.readyState === 1 && ws.send(JSON.stringify({ type: 'signal', to, data }));
 
   function addPeer(id, name, isMuted) {
+    if (voice) return addListener(id, name, isMuted);
     const peer = { id, name, muted: !!isMuted, vol: 1, state: 'connecting', pc: new RTCPeerConnection(ICE), q: Promise.resolve(), caller: false, pending: [], attempts: 0, relay: ICE.iceTransportPolicy === 'relay', cand: {}, rp: {}, st: '', rc: 0, err: '', meter: null, gain: null, src: null, el: null };
     localStream.getTracks().forEach((t) => peer.pc.addTrack(t, localStream));
     peer.pc.onicecandidate = (e) => { if (e.candidate) { const t = e.candidate.type || '?'; peer.cand[t] = (peer.cand[t] || 0) + 1; if (t === 'relay') { const rp = e.candidate.relayProtocol || '?'; peer.rp[rp] = (peer.rp[rp] || 0) + 1; } sendSignal(id, { candidate: e.candidate }); } };
@@ -312,7 +412,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     const p = peers.get(id);
     if (!p) return;
     clearTimeout(p.timer);
-    p.pc.close();
+    p.pc?.close();
     if (p.meter) p.meter.stop();
     try { if (p.src) p.src.disconnect(); if (p.gain) p.gain.disconnect(); } catch (e) {}
     if (p.el) p.el.srcObject = null;
@@ -381,6 +481,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     else if (p.muted) t = 'Микрофон выключен';
     else if (p.state === 'connecting') t = 'Подключается…';
     else t = el && el.classList.contains('speaking') ? 'Говорит' : 'На связи';
+    if (voice) {
+      if (p.badKey && !p.received) return 'Проверьте ключ приглашения';
+      return t + (DEBUG ? ' [WS audio' + p.received + ']' : '');
+    }
     if (DEBUG) t += ` [h${p.cand.host || 0} s${p.cand.srflx || 0} r${p.cand.relay || 0} in${p.rc} ${p.pc.connectionState}/${p.pc.iceConnectionState}${p.relay ? ' RELAY' : ''}${p.err} ${Object.entries(p.rp).map(([k, v]) => k + v).join(',')}${p.st}]`;
     return t;
   }
@@ -394,7 +498,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
       el.querySelector('.bd').innerHTML = icon(isMuted ? 'micoff' : 'mic');
     }
   }
-  if (DEBUG) setInterval(async () => {
+  if (DEBUG && !voice) setInterval(async () => {
     for (const p of peers.values()) {
       try {
         let route = '', audio = 0;
@@ -451,6 +555,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     retries = 0;
     $('goBtn').disabled = false;
     for (const id of [...peers.keys()]) removePeer(id);
+    voiceKey = null;
+    if (capture) { capture.port.onmessage = null; capture.disconnect(); capture = null; }
     stopLocal();
     if (selfMeter) selfMeter.stop();
     selfMeter = null;
