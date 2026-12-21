@@ -138,15 +138,16 @@ wss.on('connection', (ws) => {
       const id = crypto.randomBytes(6).toString('hex');
       ws.peerId = id;
       ws.roomId = roomId;
-      const peers = [...room.peers.entries()].map(([pid, p]) => ({ id: pid, name: p.name, muted: !!p.muted, avatar: p.avatar }));
+      const peers = [...room.peers.entries()].map(([pid, p]) => ({ id: pid, name: p.name, muted: !!p.muted, avatar: p.avatar, adpcm: p.adpcm }));
       const free = [0,1,2].filter(slot => !peers.some(p => p.avatar === slot));
       const avatar = free.includes(m.avatar) ? m.avatar : free[0];
-      room.peers.set(id, { ws, name, clientId, avatar, muted: false });
+      const adpcm = m.adpcm === true;
+      room.peers.set(id, { ws, name, clientId, avatar, adpcm, muted: false });
       const hostChanged = wasHost || room.peers.size === 1 || !room.hostId;
       if (hostChanged) room.hostId = id;
 
       send(ws, { type: 'joined', id, peers, avatar, hostId: room.hostId });
-      broadcast(room, { type: 'peer-joined', id, name, avatar }, id);
+      broadcast(room, { type: 'peer-joined', id, name, avatar, adpcm }, id);
       if (hostChanged && room.peers.size > 1) broadcast(room, { type: 'host', id: room.hostId }, id);
 
     } else if (m.type === 'chat') {
@@ -167,7 +168,7 @@ wss.on('connection', (ws) => {
       const room = rooms.get(ws.roomId);
       if (!room || !ws.roomId.startsWith('voice-') || room.peers.get(ws.peerId)?.ws !== ws) return;
       if (!Number.isSafeInteger(m.seq) || m.seq < 1 || typeof m.iv !== 'string' || m.iv.length !== 16 ||
-          typeof m.body !== 'string' || m.body.length !== 1728) return;
+          typeof m.body !== 'string' || ![1728, 456].includes(m.body.length)) return;
       const now = Date.now();
       if (!ws.windowStart || now - ws.windowStart >= 1000) { ws.windowStart = now; ws.frames = 0; }
       if (++ws.frames > 40 || room.peers.get(ws.peerId).muted) return;

@@ -21,15 +21,23 @@ async function run() {
       await page.addInitScript(() => {
         window.WebSocket = class extends WebSocket {
           constructor(...args) { super(...args); window.socket = this; }
+          send(raw) {
+            const m = JSON.parse(raw);
+            if (m.type === 'voice') window.lastVoice = [m.body.length, raw.length];
+            super.send(raw);
+          }
         };
         window.worklets = 0;
         window.AudioWorkletNode = class extends AudioWorkletNode {
           constructor(...args) { super(...args); window.captureNode = this; window.worklets++; }
         };
         const start = AudioBufferSourceNode.prototype.start;
-        window.frames = 0;
+        window.audibleFrames = 0;
         AudioBufferSourceNode.prototype.start = function(...args) {
-          if (this.buffer?.getChannelData(0).some(x => Math.abs(x) > 0.001)) window.frames++;
+          if (this.buffer?.getChannelData(0).some(x => Math.abs(x) > 0.001)) window.audibleFrames++;
+          const samples = this.buffer?.getChannelData(0);
+          if (samples?.length === 640 && Math.abs(samples[40]*32768 - 60) < 5 &&
+              Math.abs(samples[120]*32768 + 60) < 5) window.softFrames++;
           return start.apply(this,args);
         };
       });
@@ -58,11 +66,31 @@ async function run() {
     const [a,b] = pages;
     const listen = async () => {
       for (const p of pages) {
-        await p.waitForFunction(() => window.frames >= 5);
-        console.log('Non-silent frames',await p.evaluate(() => window.frames));
+        await p.waitForFunction(() => window.audibleFrames >= 5);
+        console.log('Non-silent frames',await p.evaluate(() => window.audibleFrames));
       }
     };
     await listen();
+    for (const p of pages) {
+      assert.equal(await p.isChecked('#filter'),false);
+      await p.waitForFunction(() => window.lastVoice?.[0] === 456);
+    }
+    console.log('ADPCM body / outgoing JSON bytes', await a.evaluate(()=>window.lastVoice));
+    await a.click('#filter');
+    await a.waitForFunction(() => !document.querySelector('#filter').disabled);
+    assert.equal(await a.isChecked('#filter'), true);
+    await a.click('#filter');
+    await a.waitForFunction(() => !document.querySelector('#filter').disabled);
+    assert.equal(await a.isChecked('#filter'),false);
+    await b.evaluate(() => window.softFrames = 0);
+    await a.evaluate(() => {
+      const port = window.captureNode.port, original = port.onmessage;
+      const wave = Int16Array.from({length:640}, (_,i)=>Math.round(60*Math.sin(i*Math.PI/80)));
+      port.onmessage = () => original({data:wave.buffer});
+      window.finishTone = () => { port.onmessage = original; };
+    });
+    await b.waitForFunction(() => window.softFrames >= 20);
+    await a.evaluate(() => window.finishTone());
     // All clients see the same server-selected faces.
     const icons = p => p.locator('.av>span').allTextContents();
     assert.deepEqual(await icons(a),['🐿️','🧚']);
@@ -98,21 +126,29 @@ async function run() {
     await a.waitForFunction(() => document.querySelector('#clock').innerText.includes(':'));
     assert.equal(await a.locator('#invite').isVisible(),false);
     // Interrupt outgoing frames while leaving the signaling socket connected.
-    await a.evaluate(() => { window.originalSocket = window.socket; window.captureNode.port.onmessage = null; });
-    await a.waitForFunction(() => window.worklets > 1, null, {timeout:14000});
+    await a.evaluate(() => { window.initialWorklets=window.worklets; window.originalSocket = window.socket; window.captureNode.port.onmessage = null; });
+    await a.waitForFunction(() => window.worklets > window.initialWorklets, null, {timeout:14000});
     assert(await a.evaluate(() => window.socket === window.originalSocket));
-    await b.evaluate(() => window.frames = 0);
+    await b.evaluate(() => window.audibleFrames = 0);
     await listen();
     await a.click('#muteBtn');
     await b.waitForFunction(() => document.querySelector('#stage').innerText.includes('Микрофон выключен'));
     await a.evaluate(() => window.socket.close());
     await a.getByText('Восстанавливаем соединение…').waitFor();
     await b.waitForFunction(() => document.querySelector('#stage').innerText.includes('Микрофон выключен'));
-    for (const p of pages) await p.evaluate(() => window.frames = 0);
-    await a.waitForFunction(() => window.frames >= 10);
-    assert.equal(await b.evaluate(() => window.frames),0);
+    for (const p of pages) await p.evaluate(() => window.audibleFrames = 0);
+    await a.waitForFunction(() => window.audibleFrames >= 10);
+    assert.equal(await b.evaluate(() => window.audibleFrames),0);
     await a.click('#muteBtn');
     await listen();
+    const old = await browser.newPage();
+    await old.route('**/voice-codec.js', route=>route.abort());
+    await old.goto(url);
+    await old.click('#goBtn');
+    await a.waitForFunction(() => window.lastVoice[0] === 1728);
+    console.log('PCM body / outgoing JSON bytes', await a.evaluate(()=>window.lastVoice));
+    await old.close();
+    await a.waitForFunction(() => window.lastVoice[0] === 456);
     const incomplete = await browser.newPage();
     await incomplete.goto(url.split('#')[0]);
     await incomplete.fill('#name','No key');

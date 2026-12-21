@@ -162,6 +162,8 @@ dialog button{width:100%;margin-top:12px}
 #viewer img{display:block;max-width:91vw;max-height:82dvh}
 #viewer button{position:absolute;top:7px;right:7px;background:#000a}
 @media(max-width:480px){#room .bar{gap:4px;justify-content:space-evenly}.ctl{padding:0;min-width:0;width:24%;font-size:12px}.rb{width:48px;height:48px}.hang .rb{width:54px;height:54px;margin-top:-3px}#chat[open]{max-width:100%;max-height:100%;width:100%;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top)}}
+#filterRow{align-self:center;color:#dad6ed;font-size:14px;padding:9px;cursor:pointer}
+#filter{accent-color:#9174fa;vertical-align:middle;width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -213,6 +215,7 @@ dialog button{width:100%;margin-top:12px}
       <p>В звонок можно добавить ещё двоих.</p>
       <button id="inviteBtn" class="go"><svg class="i"><use href="#link"/></svg><span id="inviteText">Скопировать ссылку</span></button>
     </div>
+    <label id="filterRow" hidden><input type="checkbox" id="filter"> Подавлять фоновый шум</label>
     <button id="repair" class="secondary" hidden>Восстановить звук</button>
     <dialog id="chat" aria-labelledby="chatTitle">
       <header><h2 id="chatTitle">Чат звонка</h2><button id="closeChat" aria-label="Закрыть чат">×</button></header>
@@ -239,6 +242,7 @@ dialog button{width:100%;margin-top:12px}
   </section>
 </div>
 <div id="audios"></div>
+<script src="/voice-codec.js"></script>
 <script>
 (() => {
   const MAX = 3, $ = (id) => document.getElementById(id);
@@ -517,15 +521,26 @@ dialog button{width:100%;margin-top:12px}
     lastSound = lastFrame = Date.now();
     showMicState();
   }
-  $('repair').onclick = async () => {
+  const filter = $('filter');
+  $('repair').onclick = () => refreshMic(false);
+  filter.onchange = () => refreshMic(true);
+  async function refreshMic(changingFilter) {
     recoverAudio();
-    if (muted || !myId) return;
+    if (!myId || !localStream) return;
     const original = localStream;
+    const requested = filter.checked;
+    filter.disabled = true;
     $('repair').disabled = true;
     try {
-      const replacement = await navigator.mediaDevices.getUserMedia(micOptions);
-      if (localStream !== original || muted) { replacement.getTracks().forEach(t => t.stop()); return; }
+      const replacement = await navigator.mediaDevices.getUserMedia({
+        audio: { ...micOptions.audio, noiseSuppression: changingFilter ? { exact: requested } : requested }, video: false
+      });
+      if (localStream !== original) { replacement.getTracks().forEach(t => t.stop()); return; }
       const track = replacement.getAudioTracks()[0];
+      track.enabled = !muted;
+      const actual = track.getSettings().noiseSuppression ?? requested;
+      if (changingFilter && actual !== requested) { track.stop(); throw Error(); }
+      micOptions.audio.noiseSuppression = actual;
       const old = original.getAudioTracks()[0];
       original.removeTrack(old);
       original.addTrack(track);
@@ -538,11 +553,18 @@ dialog button{width:100%;margin-top:12px}
         const sender = p.pc.getSenders().find(s => s.track === old);
         if (sender) await sender.replaceTrack(track);
       }
-      setNote($('roomNote'), 'Микрофон подключён заново.');
-    } catch { setNote($('roomNote'), 'Проверьте доступ к микрофону и отключите голосовой чат в игре.', true); }
-    finally { $('repair').disabled = false; }
-  };
-  const micOptions = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
+      setNote($('roomNote'), !changingFilter ? 'Микрофон подключён заново.' :
+        requested ? 'Если голос обрывается, отключите подавление шума.' : 'Подавление шума выключено.');
+    } catch {
+      if (original === localStream) setNote($('roomNote'), changingFilter ?
+        'Браузер не смог изменить подавление шума.' :
+        'Проверьте доступ к микрофону и отключите голосовой чат в игре.', true);
+    } finally {
+      filter.checked = localStream?.getAudioTracks()[0]?.getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
+      filter.disabled = $('repair').disabled = false;
+    }
+  }
+  const micOptions = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }, video: false };
   async function lock() { try { if (navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
   function setupBackground() {
     output = audioCtx.createMediaStreamDestination();
@@ -589,6 +611,8 @@ dialog button{width:100%;margin-top:12px}
       localStream = await navigator.mediaDevices.getUserMedia(micOptions);
     } catch (e) { endCall('Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
     setNote(note, 'Подключаемся…');
+    $('filterRow').hidden = !navigator.mediaDevices.getSupportedConstraints?.().noiseSuppression;
+    filter.checked = localStream.getAudioTracks()[0].getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
     selfMeter = makeMeter(localStream);
     watchTrack();
     if (voice) {
@@ -656,7 +680,9 @@ dialog button{width:100%;margin-top:12px}
     const socket = ws, sender = myId;
     if (!sender || muted || !peers.size || socket?.readyState !== 1 || socket.bufferedAmount > 12000) return;
     const seq = ++frameNumber, iv = crypto.getRandomValues(new Uint8Array(12));
-    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: header(sender, seq) }, voiceKey, data);
+    const compact = typeof VoiceCodec !== 'undefined' && [...peers.values()].every(p => p.adpcm);
+    const frame = compact ? VoiceCodec.encode(data) : data;
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: header(sender, seq) }, voiceKey, frame);
     if (!muted && socket === ws && socket.readyState === 1 && sender === myId && voiceKey) {
       socket.send(JSON.stringify({ type: 'voice', seq, iv: encode(iv), body: encode(new Uint8Array(cipher)) }));
     }
@@ -676,7 +702,8 @@ dialog button{width:100%;margin-top:12px}
     const data = await crypto.subtle.decrypt({
       name: 'AES-GCM', iv: decode(m.iv), additionalData: header(p.id, m.seq)
     }, voiceKey, decode(m.body));
-    if (peers.get(p.id) !== p || data.byteLength !== 1280) return;
+    if (peers.get(p.id) !== p) return;
+    const pcm = data.byteLength === 1280 ? new Int16Array(data) : VoiceCodec.decode(data);
     p.last = m.seq;
     p.received++;
     if (p.received % 50 === 0 && (audioCtx.state !== 'running' || keepEl?.paused || Date.now()-lastFrame > 3500)) recoverAudio();
@@ -684,8 +711,8 @@ dialog button{width:100%;margin-top:12px}
     clearTimeout(p.timer);
     p.timer = setTimeout(() => { p.level = 0; p.state = 'connecting'; updateStates(); }, 2500);
     const now = audioCtx.currentTime;
-    if (p.next > now + 0.32 || p.muted) return;
-    const pcm = new Int16Array(data), buffer = audioCtx.createBuffer(1, pcm.length, 16000);
+    if (p.next > now + 0.48 || p.muted) return;
+    const buffer = audioCtx.createBuffer(1, pcm.length, 16000);
     const out = buffer.getChannelData(0);
     let sum = 0;
     for (let i = 0; i < pcm.length; i++) {
@@ -696,9 +723,15 @@ dialog button{width:100%;margin-top:12px}
     const source = audioCtx.createBufferSource();
     source.buffer = buffer;
     source.connect(p.gain);
-    if (p.next < now + 0.005) p.next = now + 0.10;
+    // Prime only after a long interruption. A late packet should not
+    // introduce another 100 ms pause. Rebuild the cushion gradually.
+    if (!p.next || p.next < now - 0.25) p.next = now + 0.14;
+    if (p.next < now) p.next = now + 0.005;
+    const lead = p.next - now;
+    const rate = lead < 0.09 ? 0.98 : lead > 0.22 ? 1.02 : 1;
+    source.playbackRate.value = rate;
     source.start(p.next);
-    p.next += buffer.duration;
+    p.next += buffer.duration / source.playbackRate.value;
     if (p.received === 1 || p.received % 10 === 0) updateStates();
   }
 
@@ -709,7 +742,7 @@ dialog button{width:100%;margin-top:12px}
     }, 10000);
     socket.addEventListener('open', () => clearTimeout(deadline));
     socket.addEventListener('close', () => clearTimeout(deadline));
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId, avatar }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId, avatar, adpcm: typeof VoiceCodec !== 'undefined' }));
     socket.onmessage = (ev) => { if (ws === socket) onMessage(JSON.parse(ev.data)); };
     socket.onclose = () => {
       if (socket !== ws || !localStream) return;
@@ -738,9 +771,9 @@ dialog button{width:100%;margin-top:12px}
       cancelAnimationFrame(animation);
       animation = requestAnimationFrame(tick);
       lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
-      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); peer.avatar = p.avatar; if (!voice) { peer.caller = true; queueOffer(peer); } }
+      for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); peer.avatar = p.avatar; peer.adpcm = p.adpcm; if (!voice) { peer.caller = true; queueOffer(peer); } }
       render();
-    } else if (m.type === 'peer-joined') { addPeer(m.id, m.name, false).avatar = m.avatar; beep(660); render(); }
+    } else if (m.type === 'peer-joined') { Object.assign(addPeer(m.id, m.name, false), { avatar: m.avatar, adpcm: m.adpcm }); beep(660); render(); }
     else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
     else if (voice && m.type === 'check-audio') recoverAudio();
     else if (m.type === 'chat') receivePart(m);
@@ -951,7 +984,8 @@ dialog button{width:100%;margin-top:12px}
       const el = stage.querySelector(`[data-key="${key}"]`);
       if (!el) return;
       el.querySelector('.av').style.setProperty('--lvl', lvl.toFixed(2));
-      const sp = lvl > 0.12 && !el.classList.contains('muted');
+      if (lvl > 0.035) el.lastVoice = performance.now();
+      const sp = performance.now() - el.lastVoice < 240 && !el.classList.contains('muted');
       if (sp !== el.classList.contains('speaking')) { el.classList.toggle('speaking', sp); el.querySelector('.st').textContent = label(key); }
     };
     if (selfMeter && myId) apply('me', muted ? 0 : selfMeter.level());
