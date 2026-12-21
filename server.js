@@ -82,12 +82,72 @@ const broadcast = (room, obj, exceptId) => {
   for (const [pid, p] of room.peers) if (pid !== exceptId) send(p.ws, obj);
 };
 
+// Short-lived invitations. The host wraps the room link for the requesting
+// browser. Neither the URL fragment nor the four digits are used as a cipher key.
+const codes = new Map(), attempts = new Map();
+const codeTTL = 5 * 60_000;
+function closeCode(room) {
+  const invite = room.invite;
+  if (!invite) return;
+  clearTimeout(invite.timer);
+  codes.delete(invite.code);
+  room.invite = null;
+  for (const fail of invite.pending.values()) fail(null);
+  send(room.peers.get(room.hostId).ws, {type:'code', code:null});
+}
+function issueCode(room) {
+  if (room.peers.size >= MAX_PEOPLE || room.invite) return;
+  const host = room.peers.get(room.hostId).ws;
+  for (let i=0; i<40; i++) {
+    const code = String(crypto.randomInt(10000)).padStart(4,'0');
+    if (codes.has(code) || code === room.previousCode) continue;
+    room.previousCode = code;
+    room.invite = { code, pending:new Map(), timer:setTimeout(()=>closeCode(room),codeTTL) };
+    codes.set(code,room);
+    send(host,{type:'code',code,ttl:codeTTL});
+    return;
+  }
+  send(host,{type:'code',code:null});
+}
+setInterval(()=>{
+  for (const [ip,entry] of attempts) if (entry.until <= Date.now()) attempts.delete(ip);
+},60_000).unref();
+
+app.post('/join-code', express.json({limit:'2kb'}), (req,res)=>{
+  res.set('Cache-Control','no-store');
+  const ip = (process.env.RENDER && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
+  let entry = attempts.get(ip);
+  if (!entry || entry.until <= Date.now()) {
+    entry = {count:0,until:Date.now()+60_000};
+    attempts.set(ip,entry);
+  }
+  if (++entry.count > 6) return res.sendStatus(429);
+  const {code,key,clientId} = req.body || {};
+  const room = codes.get(code);
+  if (!room || room.banned.has(clientId) || room.peers.size >= MAX_PEOPLE ||
+      typeof key !== 'string' || !/^[a-zA-Z0-9+/]{392}$/.test(key)) return res.sendStatus(404);
+  const pending = room.invite.pending;
+  if (pending.size >= 3) return res.sendStatus(429);
+  const token = crypto.randomUUID();
+  const timer = setTimeout(()=>finish(null),9000);
+  function cleanup() { clearTimeout(timer); pending.delete(token); }
+  function finish(box) {
+    cleanup();
+    if (box) res.json({box});
+    else res.sendStatus(410);
+  }
+  pending.set(token,finish);
+  res.once('close',cleanup);
+  send(room.peers.get(room.hostId).ws,{type:'wrap-link',token,key});
+});
+
 // Убрать участника из комнаты (выход, обрыв, исключение). Если уходил хозяин, хозяином становится следующий.
 function detach(roomId, peerId) {
   const room = rooms.get(roomId);
   if (!room) return;
   const p = room.peers.get(peerId);
   if (!p) return;
+  if (room.hostId === peerId) closeCode(room);
   room.peers.delete(peerId);
   p.ws.roomId = null;
   broadcast(room, { type: 'peer-left', id: peerId });
@@ -141,15 +201,26 @@ wss.on('connection', (ws) => {
       const peers = [...room.peers.entries()].map(([pid, p]) => ({ id: pid, name: p.name, muted: !!p.muted, avatar: p.avatar, adpcm: p.adpcm }));
       const free = [0,1,2].filter(slot => !peers.some(p => p.avatar === slot));
       const avatar = free.includes(m.avatar) ? m.avatar : free[0];
-      const adpcm = m.adpcm === true;
-      room.peers.set(id, { ws, name, clientId, avatar, adpcm, muted: false });
+      const adpcm = m.adpcm === true, muted = m.muted === true;
+      room.peers.set(id, { ws, name, clientId, avatar, adpcm, muted });
       const hostChanged = wasHost || room.peers.size === 1 || !room.hostId;
       if (hostChanged) room.hostId = id;
 
       send(ws, { type: 'joined', id, peers, avatar, hostId: room.hostId });
-      broadcast(room, { type: 'peer-joined', id, name, avatar, adpcm }, id);
+      broadcast(room, { type: 'peer-joined', id, name, avatar, adpcm, muted }, id);
       if (hostChanged && room.peers.size > 1) broadcast(room, { type: 'host', id: room.hostId }, id);
 
+      if (room.peers.size === MAX_PEOPLE) closeCode(room);
+      if (room.peers.size === 1 && m.wantCode) issueCode(room);
+    } else if (m.type === 'manage-code' || m.type === 'wrapped-link') {
+      const room = rooms.get(ws.roomId);
+      if (!room || room.hostId !== ws.peerId) return;
+      if (m.type === 'manage-code') {
+        if (m.enable) issueCode(room);
+        else closeCode(room);
+      } else if (typeof m.box === 'string' && m.box.length === 344) {
+        room.invite?.pending.get(m.token)?.(m.box);
+      }
     } else if (m.type === 'chat') {
       const room = rooms.get(ws.roomId);
       if (!room || room.peers.get(ws.peerId)?.ws !== ws) return;
@@ -196,6 +267,7 @@ wss.on('connection', (ws) => {
       if (!room || room.hostId !== ws.peerId) return;      // убирать может только хозяин
       const target = room.peers.get(m.id);
       if (!target || m.id === ws.peerId) return;
+      closeCode(room);
       room.banned.add(target.clientId);                    // вернуться в эту комнату он не сможет
       send(target.ws, { type: 'kicked' });
       detach(roomId, m.id);

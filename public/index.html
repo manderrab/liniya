@@ -78,6 +78,8 @@ h1 span{display:block;color:#b5a3ff;background:linear-gradient(110deg,#c1a8ff 12
 .pill input::placeholder{color:#a7a5bf}
 .go{border:1px solid #c9b9ff4f;justify-content:center;font-weight:700;color:white;background:linear-gradient(110deg,#8952ef,#6245e9);box-shadow:0 9px 36px #6646eb36}
 .go:hover{filter:brightness(1.12)}
+#listenBtn{width:100%;margin-top:10px;border-radius:16px;min-height:48px;font-weight:600;font-size:16px}
+#listenBtn .i{color:#c6b7ff;width:20px}
 #goBtn svg{fill:white;stroke-width:1}
 .note{margin-top:12px;color:var(--mut);font-size:14px;line-height:1.45}
 .note:empty{margin:0}
@@ -164,6 +166,17 @@ dialog button{width:100%;margin-top:12px}
 @media(max-width:480px){#room .bar{gap:4px;justify-content:space-evenly}.ctl{padding:0;min-width:0;width:24%;font-size:12px}.rb{width:48px;height:48px}.hang .rb{width:54px;height:54px;margin-top:-3px}#chat[open]{max-width:100%;max-height:100%;width:100%;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top)}}
 #filterRow{align-self:center;color:#dad6ed;font-size:14px;padding:9px;cursor:pointer}
 #filter{accent-color:#9174fa;vertical-align:middle;width:18px;height:18px}
+#codeBtn{width:100%;margin-top:10px;padding:10px 0;color:#ccbeff;font-weight:600;background:none;border:0;cursor:pointer}
+#codeBtn:hover{text-decoration:underline}
+#digits{display:block;width:100%;font-size:34px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.35em;padding:12px 0 12px .35em;text-align:center;border-radius:16px;border:1px solid #9880fd;background:#100d21;margin:18px 0}
+#codeDialog label{display:flex;align-items:center;gap:8px;font-size:15px}
+#codeListen{accent-color:#9174fa;width:18px;height:18px}
+#codePanel{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px auto 4px;flex-wrap:wrap}
+#activeCode{display:flex;align-items:center;gap:10px;font-size:14px;color:#c5bfdc}
+#roomCode{font-size:24px;color:#ede9ff;letter-spacing:.12em;font-variant-numeric:tabular-nums;user-select:all}
+#codeTime{font-variant-numeric:tabular-nums}
+#manageCode{font-size:13px;padding:9px 12px}
+@media(max-width:740px) and (max-height:790px){#art{width:min(44vw,20svh)}.facts{margin-top:8px}}
 </style>
 </head>
 <body>
@@ -188,17 +201,27 @@ dialog button{width:100%;margin-top:12px}
     <div class="hero">
       <div class="intro">
         <h1 id="heading">Звонок <span>по ссылке</span></h1>
-        <p id="lt">Начните разговор и отправьте ссылку друзьям. Они подключатся в браузере.</p>
+        <p id="lt">Начните звонок и отправьте друзьям ссылку или назовите код комнаты.</p>
         <label class="pill"><svg class="i"><use href="#user"/></svg><span class="sr">Ваше имя</span><input id="name" maxlength="24" autocomplete="nickname" placeholder="Ваше имя (необязательно)"></label>
         <button class="go" id="goBtn"><svg class="i"><use href="#handset"/></svg><span id="goTxt">Начать звонок</span></button>
+        <button class="secondary" id="listenBtn"><svg aria-hidden="true" class="i"><use href="#micoff"/></svg>Слушать и писать</button>
+        <button id="codeBtn">Войти по коду</button>
         <div class="note" id="note" role="status"></div>
         <div class="facts"><span><svg class="i"><use href="#users"/></svg>До 3 человек</span><span><svg class="i"><use href="#check"/></svg>Без регистрации</span></div>
       </div>
       <canvas id="art" aria-hidden="true"></canvas>
     </div>
+    <dialog id="codeDialog" aria-labelledby="codeTitle">
+      <h2 id="codeTitle">Войти по коду</h2>
+      <p>Введите 4 цифры от хозяина комнаты. Звонок начнётся автоматически.</p>
+      <label><input id="codeListen" type="checkbox">Войти без микрофона</label>
+      <input id="digits" aria-label="Код комнаты" inputmode="numeric" autocomplete="off" placeholder="0000" maxlength="4">
+      <div id="codeNote" class="note" role="status"></div>
+      <form method="dialog"><button class="secondary">Отмена</button></form>
+    </dialog>
     <dialog id="help">
       <h2>Как позвонить?</h2>
-      <ol><li>Нажмите «Начать звонок» или «Подключиться» и разрешите доступ к микрофону.</li><li>Если вы создали звонок, отправьте полную ссылку собеседнику. По ней можно войти в разговор.</li><li>Когда собеседник подключится, вы услышите сигнал.</li></ol>
+      <ol><li>Нажмите «Начать звонок» или «Подключиться» и разрешите доступ к микрофону. Или выберите «Слушать и писать», чтобы войти без него. Кнопка «Включить» в комнате позволит заговорить позже.</li><li>Отправьте полную ссылку или назовите код. В течение 5 минут любой, кто знает код, может войти через «Войти по коду». Для приватного разговора отключите код.</li><li>Когда собеседник подключится, вы услышите сигнал.</li></ol>
       <p id="modeInfo">Звук шифруется в браузере и передаётся через сервер. В этом режиме расходуется больше трафика.</p>
       <a id="otherMode" href="/?mode=rtc">Создать звонок через WebRTC</a>
       <form method="dialog"><button class="secondary">Понятно</button></form>
@@ -214,6 +237,10 @@ dialog button{width:100%;margin-top:12px}
       <h2>Пригласите друзей</h2>
       <p>В звонок можно добавить ещё двоих.</p>
       <button id="inviteBtn" class="go"><svg class="i"><use href="#link"/></svg><span id="inviteText">Скопировать ссылку</span></button>
+    </div>
+    <div id="codePanel" hidden>
+      <div id="activeCode" hidden>Код <strong id="roomCode"></strong><span id="codeTime" aria-label="Осталось времени"></span></div>
+      <button id="manageCode" class="secondary">Создать код</button>
     </div>
     <label id="filterRow" hidden><input type="checkbox" id="filter"> Подавлять фоновый шум</label>
     <button id="repair" class="secondary" hidden>Восстановить звук</button>
@@ -257,10 +284,11 @@ dialog button{width:100%;margin-top:12px}
   const lobby = $('lobby'), roomEl = $('room'), note = $('note'), nameIn = $('name'), stage = $('stage');
   try { nameIn.value = localStorage.getItem('liniya-name') || ''; } catch (e) {}
   const qs = new URLSearchParams(location.search), DEBUG = qs.has('debug');
-  const voice = roomId ? roomId.startsWith('voice-') : qs.get('mode') !== 'rtc' && !qs.has('relay');
+  let voice = roomId ? roomId.startsWith('voice-') : qs.get('mode') !== 'rtc' && !qs.has('relay');
   function showInvitation() {
+    $('codeBtn').hidden = true;
     $('heading').innerHTML = 'Вас <span>пригласили</span>';
-    $('lt').textContent = 'Чтобы войти в разговор, разрешите доступ к микрофону.';
+    $('lt').textContent = 'Войдите с микрофоном или слушайте и отвечайте в чате.';
     $('goTxt').textContent = 'Подключиться';
     $('otherMode').hidden = true;
   }
@@ -312,11 +340,102 @@ dialog button{width:100%;margin-top:12px}
   const setNote = (el, t, err) => { el.textContent = t || ''; el.classList.toggle('err', !!err); };
   const icon = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
 
-  $('goBtn').addEventListener('click', () => {
+  let wantCode = false, lookup = null, codeDeadline = 0;
+  const codeDialog = $('codeDialog'), digits = $('digits');
+  $('codeBtn').hidden = !!roomId;
+  $('codeBtn').onclick = () => {
+    digits.value = '';
+    setNote($('codeNote'), '');
+    codeDialog.showModal();
+    digits.focus();
+  };
+  codeDialog.onclose = () => {
+    lookup?.abort();
+    lookup = null;
+    digits.readOnly = false;
+  };
+  digits.oninput = async () => {
+    digits.value = digits.value.replace(/\D/g,'').slice(0,4);
+    if (digits.value.length !== 4 || lookup) return;
+    const task = lookup = new AbortController();
+    const timeout = setTimeout(()=>task.abort(),16000);
+    const listenOnly = $('codeListen').checked;
+    digits.readOnly = true;
+    setNote($('codeNote'), 'Подключаемся…');
+    let message = 'Не удалось подключиться. Повторите попытку или попросите ссылку.';
+    try {
+      const pair = await crypto.subtle.generateKey({
+        name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'
+      },false,['encrypt','decrypt']);
+      const key = encode(new Uint8Array(await crypto.subtle.exportKey('spki',pair.publicKey)));
+      const response = await fetch('/join-code',{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:task.signal,
+        body:JSON.stringify({code:digits.value,key,clientId})
+      });
+      if (!response.ok) {
+        if (response.status === 429) message = 'Слишком много попыток. Попробуйте через минуту.';
+        if (response.status === 404) message = 'Код неверный или уже не действует. Уточните его у хозяина.';
+        throw Error();
+      }
+      const {box} = await response.json();
+      const raw = await crypto.subtle.decrypt({name:'RSA-OAEP'},pair.privateKey,decode(box));
+      const path = new TextDecoder().decode(raw);
+      if (!/^\/r\/[a-z0-9-]{3,40}(#[A-Za-z0-9_-]{43})?$/.test(path)) throw Error();
+      if (lookup !== task || task.signal.aborted || !codeDialog.open) return;
+      roomId = path.slice(3).split('#')[0];
+      voice = roomId.startsWith('voice-');
+      history.replaceState(null,'',path);
+      codeDialog.close();
+      showInvitation();
+      enter(listenOnly);
+    } catch {
+      if (lookup === task && codeDialog.open) {
+        digits.value = '';
+        digits.readOnly = false;
+        digits.focus();
+        setNote($('codeNote'),message,true);
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (lookup === task) lookup = null;
+    }
+  };
+  async function wrapLink(m) {
+    const socket = ws;
+    if (hostId !== myId || !codeDeadline) return;
+    const key = await crypto.subtle.importKey('spki',decode(m.key),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+    const path = location.pathname + (voice ? location.hash : '');
+    const box = await crypto.subtle.encrypt({name:'RSA-OAEP'},key,new TextEncoder().encode(path));
+    if (ws === socket && socket.readyState === 1 && codeDeadline)
+      socket.send(JSON.stringify({type:'wrapped-link',token:m.token,box:encode(new Uint8Array(box))}));
+  }
+  function showCode(m) {
+    codeDeadline = m?.code ? Date.now()+m.ttl : 0;
+    $('roomCode').textContent = m?.code || '';
+    $('activeCode').hidden = !codeDeadline;
+    $('manageCode').textContent = codeDeadline ? 'Отключить' : 'Создать код';
+    updateCode();
+  }
+  function updateCode() {
+    $('codePanel').hidden = !myId || hostId !== myId || peers.size >= 2 || ws?.readyState !== 1;
+    if (!codeDeadline) return;
+    const sec = Math.max(0,Math.ceil((codeDeadline-Date.now())/1000));
+    $('codeTime').textContent = Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+    if (!sec) showCode(null);
+  }
+  $('manageCode').onclick = () => {
+    if (ws?.readyState === 1) ws.send(JSON.stringify({type:'manage-code',enable:!codeDeadline}));
+  };
+  setInterval(updateCode,1000);
+
+  $('goBtn').onclick = () => enter(false);
+  $('listenBtn').onclick = () => enter(true);
+  function enter(listenOnly) {
     const chosen = nameIn.value.trim();
     const name = chosen || 'Гость ' + (crypto.getRandomValues(new Uint16Array(1))[0] % 900 + 100);
     try { localStorage.setItem('liniya-name', chosen); } catch (e) {}
     if (!roomId) {
+      wantCode = true;
       const url = voice ? newVoiceLink() : '/r/' + rnd(12) + location.search;
       history.replaceState(null, '', url);
       roomId = location.pathname.slice(3);
@@ -325,8 +444,8 @@ dialog button{width:100%;margin-top:12px}
     if (voice && !/^#[a-zA-Z0-9_-]{43}$/.test(location.hash)) {
       return setNote(note, 'Нужна полная ссылка с ключом после #. Попросите новое приглашение.', true);
     }
-    join(name).catch(() => endCall('Не удалось начать звонок. Откройте ссылку в браузере и попробуйте снова.', true));
-  });
+    join(name, listenOnly).catch(() => endCall('Не удалось начать звонок. Откройте ссылку в браузере и попробуйте снова.', true));
+  }
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('goBtn').click(); });
 
   let ws, myId, myName, localStream, audioCtx, hostId = null, muted = false, selfMeter = null, wl = null, keepEl = null;
@@ -496,7 +615,7 @@ dialog button{width:100%;margin-top:12px}
     try { navigator.mediaSession?.setMicrophoneActive?.(active); } catch {}
     const stale = voice && Date.now() - lastFrame > 3500;
     const quiet = voice && peers.size && Date.now() - lastSound > 20000;
-    $('repair').hidden = !myId || (audioCtx?.state === 'running' && !keepEl?.paused &&
+    $('repair').hidden = listening || !myId || (audioCtx?.state === 'running' && !keepEl?.paused &&
       (muted || (active && !stale && !quiet)));
     $('repair').textContent = quiet && active && !stale ? 'Долго тишина · Проверить микрофон' : 'Восстановить звук';
   }
@@ -526,7 +645,13 @@ dialog button{width:100%;margin-top:12px}
   filter.onchange = () => refreshMic(true);
   async function refreshMic(changingFilter) {
     recoverAudio();
-    if (!myId || !localStream) return;
+    if (!myId || !localStream || filter.disabled) return;
+    const first = listening;
+    if (first) {
+      $('muteBtn').disabled = true;
+      setNote($('roomNote'), 'Разрешите доступ к микрофону…');
+      try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
+    }
     const original = localStream;
     const requested = filter.checked;
     filter.disabled = true;
@@ -542,10 +667,10 @@ dialog button{width:100%;margin-top:12px}
       if (changingFilter && actual !== requested) { track.stop(); throw Error(); }
       micOptions.audio.noiseSuppression = actual;
       const old = original.getAudioTracks()[0];
-      original.removeTrack(old);
+      if (old) original.removeTrack(old);
       original.addTrack(track);
-      old.stop();
-      selfMeter.stop();
+      old?.stop();
+      selfMeter?.stop();
       selfMeter = makeMeter(original);
       watchTrack();
       if (voice) bindCapture();
@@ -553,15 +678,29 @@ dialog button{width:100%;margin-top:12px}
         const sender = p.pc.getSenders().find(s => s.track === old);
         if (sender) await sender.replaceTrack(track);
       }
+      if (original !== localStream) return;
+      if (first) {
+        listening = false;
+        showFilter();
+        setMuted(false);
+        setNote($('roomNote'), 'Микрофон включён.');
+        return;
+      }
       setNote($('roomNote'), !changingFilter ? 'Микрофон подключён заново.' :
         requested ? 'Если голос обрывается, отключите подавление шума.' : 'Подавление шума выключено.');
     } catch {
-      if (original === localStream) setNote($('roomNote'), changingFilter ?
+      if (original !== localStream) return;
+      if (first) {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+        setNote($('roomNote'), noMic, true);
+        return;
+      }
+      setNote($('roomNote'), changingFilter ?
         'Браузер не смог изменить подавление шума.' :
         'Проверьте доступ к микрофону и отключите голосовой чат в игре.', true);
     } finally {
       filter.checked = localStream?.getAudioTracks()[0]?.getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
-      filter.disabled = $('repair').disabled = false;
+      $('muteBtn').disabled = filter.disabled = $('repair').disabled = false;
     }
   }
   const micOptions = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }, video: false };
@@ -598,27 +737,43 @@ dialog button{width:100%;margin-top:12px}
     o.connect(g); g.connect(output); o.start(t); o.stop(t + .3);
   }
 
-  async function join(name) {
+  let listening = false;
+  const noMic = 'Микрофон недоступен. Вы можете слушать и писать. Для разговора разрешите доступ к микрофону и нажмите «Включить».';
+  function showFilter() {
+    $('filterRow').hidden = listening || !navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression;
+    filter.checked = localStream.getAudioTracks()[0]?.getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
+  }
+  async function join(name, listenOnly) {
     if ($('goBtn').disabled) return;
-    $('goBtn').disabled = true;
+    $('listenBtn').disabled = $('goBtn').disabled = true;
     myName = name;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
+    try { if (navigator.audioSession) navigator.audioSession.type = listenOnly ? 'playback' : 'play-and-record'; } catch {}
     audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume();
     setupBackground();
-    setNote(note, 'Разрешите доступ к микрофону…');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { endCall('Браузер не даёт доступ к микрофону. Откройте сайт по https в современном браузере.', true); return; }
-    try {
-      localStream = await navigator.mediaDevices.getUserMedia(micOptions);
-    } catch (e) { endCall('Нет доступа к микрофону. Разрешите его в настройках сайта и попробуйте снова.', true); return; }
+    if (!listenOnly) {
+      setNote(note, 'Разрешите доступ к микрофону…');
+      try { localStream = await navigator.mediaDevices.getUserMedia(micOptions); }
+      catch { localStream = null; }
+    }
+    listening = muted = !localStream;
+    const fallback = listening && !listenOnly;
+    if (listening) {
+      // WebRTC negotiates an audio sender now, so replaceTrack works later
+      // without renegotiation. No microphone is opened for either transport.
+      localStream = voice ? new MediaStream() : audioCtx.createMediaStreamDestination().stream;
+      localStream.getTracks().forEach(t => { t.enabled = false; });
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    } else {
+      selfMeter = makeMeter(localStream);
+      watchTrack();
+    }
+    showFilter();
+    syncMicButton();
     setNote(note, 'Подключаемся…');
-    $('filterRow').hidden = !navigator.mediaDevices.getSupportedConstraints?.().noiseSuppression;
-    filter.checked = localStream.getAudioTracks()[0].getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
-    selfMeter = makeMeter(localStream);
-    watchTrack();
     if (voice) {
       try { await startVoice(); }
       catch { return endCall('Не удалось включить звук. Откройте ссылку в актуальном браузере.', true); }
-      setNote($('roomNote'), '');
+      setNote($('roomNote'), fallback ? noMic : '');
       return connectSocket();
     }
     ICE = defaultIce;
@@ -642,7 +797,7 @@ dialog button{width:100%;margin-top:12px}
     const turn = ICE.iceServers.some(s => [s.urls].flat().some(url => /^turns?:/i.test(url)));
     if (qs.has('relay') && !turn) return endCall('Нет подходящего адреса TURN. Проверьте настройки и выбранный транспорт.', true);
     if (qs.has('relay')) ICE = { ...ICE, iceTransportPolicy: 'relay' };
-    setNote($('roomNote'), turn ? '' : 'TURN недоступен. Возможна только прямая связь.', !turn);
+    setNote($('roomNote'), fallback ? noMic : turn ? '' : 'TURN недоступен. Возможна только прямая связь.', !turn);
     connectSocket();
   }
 
@@ -661,7 +816,7 @@ dialog button{width:100%;margin-top:12px}
     const raw = decode(location.hash.slice(1).replaceAll('-', '+').replaceAll('_', '/'));
     voiceKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
     await audioCtx.audioWorklet.addModule('/voice-worklet.js');
-    bindCapture();
+    if (!listening) bindCapture();
   }
   function bindCapture() {
     if (capture) { capture.port.onmessage = null; capture.port.close(); capture.disconnect(); micSource.disconnect(); }
@@ -742,10 +897,11 @@ dialog button{width:100%;margin-top:12px}
     }, 10000);
     socket.addEventListener('open', () => clearTimeout(deadline));
     socket.addEventListener('close', () => clearTimeout(deadline));
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId, avatar, adpcm: typeof VoiceCodec !== 'undefined' }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room: roomId, name: myName, clientId, avatar, muted, wantCode, adpcm: typeof VoiceCodec !== 'undefined' }));
     socket.onmessage = (ev) => { if (ws === socket) onMessage(JSON.parse(ev.data)); };
     socket.onclose = () => {
       if (socket !== ws || !localStream) return;
+      showCode(null);
       if (retries >= 4) return endCall('Нет связи с сервером. Войдите снова.', true);
       setNote(myId ? $('roomNote') : note, 'Восстанавливаем соединение…');
       reconnectTimer = setTimeout(connectSocket, 1000 * 2 ** retries++);
@@ -753,6 +909,8 @@ dialog button{width:100%;margin-top:12px}
   }
 
   async function onMessage(m) {
+    if (m.type === 'code') return showCode(m);
+    if (m.type === 'wrap-link') return wrapLink(m).catch(()=>{});
     if (m.type === 'full') { endCall('В этой комнате уже трое. Попросите создать новую.', true); }
     else if (m.type === 'error') { endCall('Неверная ссылка на комнату.', true); }
     else if (m.type === 'banned') { endCall('Хозяин комнаты убрал вас из этого звонка, войти снова нельзя.', true); }
@@ -760,6 +918,7 @@ dialog button{width:100%;margin-top:12px}
     else if (m.type === 'host') { hostId = m.id; render(); }
     else if (m.type === 'mute') { const p = peers.get(m.id); if (p) { p.muted = m.muted; updateStates(); } }
     else if (m.type === 'joined') {
+      wantCode = false;
       if (retries) {
         for (const id of [...peers.keys()]) removePeer(id);
         retries = 0;
@@ -773,7 +932,7 @@ dialog button{width:100%;margin-top:12px}
       lobby.classList.add('hidden'); roomEl.classList.remove('hidden'); roomEl.style.display = 'flex';
       for (const p of m.peers) { const peer = addPeer(p.id, p.name, p.muted); peer.avatar = p.avatar; peer.adpcm = p.adpcm; if (!voice) { peer.caller = true; queueOffer(peer); } }
       render();
-    } else if (m.type === 'peer-joined') { Object.assign(addPeer(m.id, m.name, false), { avatar: m.avatar, adpcm: m.adpcm }); beep(660); render(); }
+    } else if (m.type === 'peer-joined') { Object.assign(addPeer(m.id, m.name, !!m.muted), { avatar: m.avatar, adpcm: m.adpcm }); beep(660); render(); }
     else if (m.type === 'peer-left') { removePeer(m.id); beep(330); render(); }
     else if (voice && m.type === 'check-audio') recoverAudio();
     else if (m.type === 'chat') receivePart(m);
@@ -924,6 +1083,7 @@ dialog button{width:100%;margin-top:12px}
       stage.appendChild(c);
     }
     if (chat.open && !sending) chatInfo();
+    updateCode();
     $('invite').hidden = peers.size > 0;
     stage.classList.toggle('trio', peers.size === 2);
     $('copyBtn').hidden = peers.size === 2 || (!peers.size && !navigator.share);
@@ -934,7 +1094,7 @@ dialog button{width:100%;margin-top:12px}
     updateStates();
   }
   function label(key) {
-    if (key === 'me') return muted ? 'Микрофон выключен' : 'На связи';
+    if (key === 'me') return listening ? 'Слушаю без микрофона' : muted ? 'Микрофон выключен' : 'На связи';
     const p = peers.get(key);
     if (!p) return '';
     const el = stage.querySelector(`[data-key="${key}"]`);
@@ -995,19 +1155,27 @@ dialog button{width:100%;margin-top:12px}
   let animation;
 
   function toggleMute() {
-    if (!localStream) return;
-    muted = !muted;
+    if (!localStream || !myId || $('muteBtn').disabled) return;
+    if (listening) return refreshMic(false);
+    setMuted(!muted);
+  }
+  function setMuted(value) {
+    muted = value;
     localStream.getAudioTracks().forEach((t) => { t.enabled = !muted; });
     lastSound = Date.now(); showMicState();
-    $('muteBtn').setAttribute('aria-pressed',String(muted));
-    $('muteBtn').classList.toggle('on', muted);
-    $('muteBtn').querySelector('.rb').innerHTML = icon(muted ? 'micoff' : 'mic');
-    $('muteTxt').textContent = muted ? 'Выключен' : 'Микрофон';
+    syncMicButton();
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'mute', muted }));
     updateStates();
   }
+  function syncMicButton() {
+    $('muteBtn').setAttribute('aria-label', muted ? 'Включить микрофон' : 'Выключить микрофон');
+    $('muteBtn').setAttribute('aria-pressed',String(muted));
+    $('muteBtn').classList.toggle('on', muted);
+    $('muteBtn').querySelector('.rb').innerHTML = icon(muted ? 'micoff' : 'mic');
+    $('muteTxt').textContent = listening ? 'Включить' : muted ? 'Выключен' : 'Микрофон';
+  }
   $('muteBtn').addEventListener('click', toggleMute);
-  document.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'ь') && myId && !$('chat').open && e.target.tagName !== 'INPUT') toggleMute(); });
+  document.addEventListener('keydown', (e) => { if (!e.repeat && (e.key === 'm' || e.key === 'ь') && myId && !$('chat').open && e.target.tagName !== 'INPUT') toggleMute(); });
 
   async function copyLink() {
     try {
@@ -1034,13 +1202,14 @@ dialog button{width:100%;margin-top:12px}
 
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
   function endCall(message, isErr) {
+    showCode(null);
     clearTimeout(reconnectTimer);
     resetChat();
     started = null;
     $('manual').hidden = true;
     $('muteBtn').setAttribute('aria-pressed','false');
     retries = 0;
-    $('goBtn').disabled = false;
+    $('listenBtn').disabled = $('goBtn').disabled = false;
     for (const id of [...peers.keys()]) removePeer(id);
     voiceKey = null;
     if (capture) { capture.port.onmessage = null; capture.disconnect(); capture = null; }
@@ -1057,7 +1226,8 @@ dialog button{width:100%;margin-top:12px}
     try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
     if (wl) { wl.release().catch(() => {}); wl = null; }
     try { if (navigator.mediaSession) navigator.mediaSession.playbackState = 'none'; } catch (e) {}
-    myId = null; hostId = null; muted = false; localStream = null;
+    myId = null; hostId = null; listening = muted = false; localStream = null;
+    $('muteBtn').disabled = filter.disabled = $('repair').disabled = false;
     $('muteBtn').classList.remove('on'); $('muteBtn').querySelector('.rb').innerHTML = icon('mic'); $('muteTxt').textContent = 'Микрофон';
     roomEl.classList.add('hidden'); roomEl.style.display = ''; lobby.classList.remove('hidden');
     setNote(note, message, isErr);
