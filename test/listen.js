@@ -36,12 +36,8 @@ async function run() {
               super.send(raw);
             }
           };
-          const start = AudioBufferSourceNode.prototype.start;
-          AudioBufferSourceNode.prototype.start = function(...args) {
-            if (this.buffer?.getChannelData(0).some(v=>Math.abs(v)>0.001)) window.played++;
-            return start.apply(this,args);
-          };
         });
+        await page.addInitScript(require('./monitor'));
       }
       await host.goto('http://127.0.0.1:31991/'+(rtc?'?mode=rtc':''));
       await host.click('#goBtn');

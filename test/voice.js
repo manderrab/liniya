@@ -27,20 +27,8 @@ async function run() {
             super.send(raw);
           }
         };
-        window.worklets = 0;
-        window.AudioWorkletNode = class extends AudioWorkletNode {
-          constructor(...args) { super(...args); window.captureNode = this; window.worklets++; }
-        };
-        const start = AudioBufferSourceNode.prototype.start;
-        window.audibleFrames = 0;
-        AudioBufferSourceNode.prototype.start = function(...args) {
-          if (this.buffer?.getChannelData(0).some(x => Math.abs(x) > 0.001)) window.audibleFrames++;
-          const samples = this.buffer?.getChannelData(0);
-          if (samples?.length === 640 && Math.abs(samples[40]*32768 - 60) < 5 &&
-              Math.abs(samples[120]*32768 + 60) < 5) window.softFrames++;
-          return start.apply(this,args);
-        };
       });
+      await page.addInitScript(require('./monitor'));
       await page.addInitScript(() => {
         Object.defineProperty(navigator,'share',{value:async data => { window.sent = data.url; }});
         Object.defineProperty(navigator,'clipboard',{value:{writeText:async url => { window.copied = url; }}});
@@ -76,12 +64,32 @@ async function run() {
       await p.waitForFunction(() => window.lastVoice?.[0] === 456);
     }
     console.log('ADPCM body / outgoing JSON bytes', await a.evaluate(()=>window.lastVoice));
+    await a.click('#soundBtn');
+    await a.waitForFunction(()=>document.querySelector('#inputHint').textContent.includes('Вход браузера'));
+    await a.locator('#boost').press('End');
+    assert.equal(await a.innerText('#boostValue'),'300%');
+    await a.locator('#boost').press('Home');
     await a.click('#filter');
     await a.waitForFunction(() => !document.querySelector('#filter').disabled);
     assert.equal(await a.isChecked('#filter'), true);
     await a.click('#filter');
     await a.waitForFunction(() => !document.querySelector('#filter').disabled);
     assert.equal(await a.isChecked('#filter'),false);
+    await a.click('#direct');
+    await a.waitForFunction(() => !document.querySelector('#direct').disabled);
+    assert.equal(await a.isChecked('#direct'),true);
+    assert.equal(await a.isVisible('#filterRow'),false);
+    await a.click('#direct');
+    await a.waitForFunction(() => !document.querySelector('#direct').disabled);
+    assert.equal(await a.isChecked('#direct'),false);
+    await a.click('#testMic');
+    await a.getByText(/Говорите 4 секунды/).waitFor();
+    await a.waitForFunction(()=>document.querySelector('#micHint').textContent.includes('Слушайте свой голос'));
+    await b.evaluate(()=>window.audibleFrames=0);
+    await a.waitForFunction(()=>document.querySelector('#micHint').textContent.includes('Проверка завершена'));
+    assert.equal(await b.evaluate(()=>window.audibleFrames),0);
+    await a.click('#sound form button');
+    await listen();
     await b.evaluate(() => window.softFrames = 0);
     await a.evaluate(() => {
       const port = window.captureNode.port, original = port.onmessage;

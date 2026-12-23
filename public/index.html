@@ -164,8 +164,19 @@ dialog button{width:100%;margin-top:12px}
 #viewer img{display:block;max-width:91vw;max-height:82dvh}
 #viewer button{position:absolute;top:7px;right:7px;background:#000a}
 @media(max-width:480px){#room .bar{gap:4px;justify-content:space-evenly}.ctl{padding:0;min-width:0;width:24%;font-size:12px}.rb{width:48px;height:48px}.hang .rb{width:54px;height:54px;margin-top:-3px}#chat[open]{max-width:100%;max-height:100%;width:100%;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top)}}
-#filterRow{align-self:center;color:#dad6ed;font-size:14px;padding:9px;cursor:pointer}
-#filter{accent-color:#9174fa;vertical-align:middle;width:18px;height:18px}
+#soundBtn{align-self:center;padding:10px 16px;margin:6px auto;max-width:100%}
+#sound{padding:22px;max-height:90dvh;text-align:left}
+#sound p{font-size:14px;line-height:1.45;margin:6px 0 14px}
+#sound select{display:block;width:100%;border:1px solid #665f91;background:#100e21;color:white;font:inherit;border-radius:12px;padding:11px 7px;margin:12px 0}
+#sound input[type=range]{width:100%;accent-color:#ab91ff;display:block;margin:12px 0 18px}
+#micModes{display:flex;flex-direction:column;align-items:flex-start}
+#micModes label{align-self:flex-start;padding:6px 0}
+#signal{background:#37334e;border-radius:8px;height:9px;overflow:hidden;margin-top:6px}
+#signal div{width:100%;height:100%;background:#4bdfa0;transform-origin:left;transform:scaleX(0)}
+#micHint{font-size:13px;overflow-wrap:anywhere}
+#sound .secondary{margin-top:10px}
+#filterRow,#directRow{align-self:center;color:#dad6ed;font-size:14px;padding:9px;cursor:pointer}
+#filter,#direct{accent-color:#9174fa;vertical-align:middle;width:18px;height:18px}
 #codeBtn{width:100%;margin-top:10px;padding:10px 0;color:#ccbeff;font-weight:600;background:none;border:0;cursor:pointer}
 #codeBtn:hover{text-decoration:underline}
 #digits{display:block;width:100%;font-size:34px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.35em;padding:12px 0 12px .35em;text-align:center;border-radius:16px;border:1px solid #9880fd;background:#100d21;margin:18px 0}
@@ -242,7 +253,25 @@ dialog button{width:100%;margin-top:12px}
       <div id="activeCode" hidden>Код <strong id="roomCode"></strong><span id="codeTime" aria-label="Осталось времени"></span></div>
       <button id="manageCode" class="secondary">Создать код</button>
     </div>
-    <label id="filterRow" hidden><input type="checkbox" id="filter"> Подавлять фоновый шум</label>
+    <button class="secondary" id="soundBtn" hidden><svg class="i"><use href="#mic"/></svg>Настроить микрофон</button>
+    <dialog id="sound" aria-labelledby="micTitle">
+      <h2 id="micTitle">Мой микрофон</h2>
+      <select id="inputDevice" aria-label="Выбор микрофона"></select>
+      <div id="inputHint" class="note"></div>
+      <div id="signal" aria-hidden="true"><div></div></div>
+      <p id="signalText">Скажите несколько слов.</p>
+      <label id="boostRow">Усиление голоса <output id="boostValue">100%</output>
+        <input type="range" id="boost" min="100" max="300" step="10" value="100">
+      </label>
+      <div id="micModes">
+      <label id="filterRow" hidden><input type="checkbox" id="filter"> Подавлять шум</label>
+      <label id="directRow" hidden><input type="checkbox" id="direct"> Я в наушниках</label>
+      </div>
+      <p>В наушниках можно отключить подавление эха. Перед переходом на динамик снимите галочку.</p>
+      <button id="testMic" class="secondary">Проверить голос · 4 с</button>
+      <div id="micHint" class="note" role="status"></div>
+      <form method="dialog"><button class="secondary">Готово</button></form>
+    </dialog>
     <button id="repair" class="secondary" hidden>Восстановить звук</button>
     <dialog id="chat" aria-labelledby="chatTitle">
       <header><h2 id="chatTitle">Чат звонка</h2><button id="closeChat" aria-label="Закрыть чат">×</button></header>
@@ -640,12 +669,91 @@ dialog button{width:100%;margin-top:12px}
     lastSound = lastFrame = Date.now();
     showMicState();
   }
-  const filter = $('filter');
+  const filter = $('filter'), direct = $('direct');
+  const sound = $('sound'), devices = $('inputDevice'), boost = $('boost');
+  let selectedInput = '', micGain, peak = 0;
+  async function listInputs() {
+    const track = localStream?.getAudioTracks()[0];
+    if (!track || listening || !sound.open || !navigator.mediaDevices?.enumerateDevices) return;
+    const inputs = await navigator.mediaDevices.enumerateDevices().catch(()=>[]);
+    if (!sound.open || track !== localStream?.getAudioTracks()[0]) return;
+    const current = track.getSettings().deviceId;
+    const possible = inputs.filter(d=>d.kind==='audioinput' && d.deviceId);
+    const label = track.label || possible.find(d=>d.deviceId===current)?.label || 'Системный микрофон';
+    devices.replaceChildren(new Option('По умолчанию',''));
+    for (const d of possible) devices.add(new Option(d.label || 'Микрофон ' + devices.length, d.deviceId));
+    devices.value = possible.some(d=>d.deviceId===current) ? current : '';
+    devices.disabled = filter.disabled || possible.length < 2;
+    $('inputHint').textContent = 'Вход браузера — ' + label +
+      (possible.length < 2 ? '. Выбор устройства доступен только в системе.' : '');
+  }
+  navigator.mediaDevices?.addEventListener?.('devicechange', listInputs);
+  $('soundBtn').onclick = () => {
+    setNote($('micHint'),'');
+    sound.showModal();
+    devices.disabled = true;
+    listInputs();
+  };
+  devices.onchange = () => refreshMic(false, false, true);
+  boost.oninput = () => {
+    $('boostValue').textContent = boost.value+'%';
+    if (micGain) micGain.gain.setTargetAtTime(Number(boost.value)/100,audioCtx.currentTime,0.01);
+  };
+  function micNote(message,err) {
+    setNote(sound.open ? $('micHint') : $('roomNote'), message, err);
+  }
+  let preview = null;
+  const testBtn = $('testMic');
+  function stopPreview(message = '') {
+    const check = preview;
+    if (!check) return;
+    preview = null;
+    clearTimeout(check.timer);
+    if (check.source) {
+      check.source.onended = null;
+      check.source.stop();
+      check.source.disconnect();
+    }
+    check.samples.fill(0);
+    testBtn.textContent = 'Проверить голос · 4 с';
+    devices.disabled = direct.disabled = filter.disabled = boost.disabled = false;
+    micNote(message);
+    listInputs();
+  }
+  testBtn.onclick = () => {
+    if (preview) return stopPreview('Проверка остановлена.');
+    if (muted || !capture) return micNote('Сначала включите микрофон.');
+    if (filter.disabled) return;
+    recoverAudio();
+    devices.disabled = direct.disabled = filter.disabled = boost.disabled = true;
+    testBtn.textContent = 'Остановить проверку';
+    preview = {samples:new Float32Array(64000), offset:0,
+      timer:setTimeout(()=>stopPreview('Проверка прервана. Проверьте микрофон.'),12000)};
+    micNote('Говорите 4 секунды. Собеседники сейчас вас не слышат.');
+  };
+  sound.addEventListener('close',()=>stopPreview());
+  function previewFrame(data) {
+    const check = preview;
+    if (check.source) return;
+    const pcm = typeof VoiceCodec === 'undefined' ? new Int16Array(data) :
+      VoiceCodec.decode(VoiceCodec.encode(data).buffer);
+    for (const sample of pcm) check.samples[check.offset++] = sample / 32768;
+    if (check.offset < check.samples.length) return;
+    const buffer = audioCtx.createBuffer(1,check.samples.length,16000);
+    buffer.copyToChannel(check.samples,0);
+    check.source = audioCtx.createBufferSource();
+    check.source.buffer = buffer;
+    check.source.connect(audioCtx.destination);
+    check.source.onended = () => stopPreview('Проверка завершена. Вас снова слышно в звонке.');
+    micNote('Слушайте свой голос. Передача возобновится через 4 секунды.');
+    check.source.start();
+  }
   $('repair').onclick = () => refreshMic(false);
   filter.onchange = () => refreshMic(true);
-  async function refreshMic(changingFilter) {
+  direct.onchange = () => refreshMic(false, true);
+  async function refreshMic(changingFilter, changingMode = false, changingInput = false) {
     recoverAudio();
-    if (!myId || !localStream || filter.disabled) return;
+    if (!myId || !localStream || filter.disabled || preview) return;
     const first = listening;
     if (first) {
       $('muteBtn').disabled = true;
@@ -653,19 +761,32 @@ dialog button{width:100%;margin-top:12px}
       try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
     }
     const original = localStream;
-    const requested = filter.checked;
-    filter.disabled = true;
+    const headphones = direct.checked;
+    const requested = !headphones && filter.checked;
+    const input = changingInput ? devices.value : selectedInput;
+    devices.disabled = direct.disabled = filter.disabled = true;
     $('repair').disabled = true;
     try {
       const replacement = await navigator.mediaDevices.getUserMedia({
-        audio: { ...micOptions.audio, noiseSuppression: changingFilter ? { exact: requested } : requested }, video: false
+        audio: { ...micOptions.audio,
+          ...(input ? {deviceId:{exact:input}} : {}),
+          echoCancellation: changingMode ? { exact: !headphones } : !headphones,
+          noiseSuppression: changingFilter || headphones ? { exact: requested } : requested,
+          autoGainControl: headphones ? {exact:false} : false
+        }, video: false
       });
       if (localStream !== original) { replacement.getTracks().forEach(t => t.stop()); return; }
       const track = replacement.getAudioTracks()[0];
       track.enabled = !muted;
       const actual = track.getSettings().noiseSuppression ?? requested;
-      if (changingFilter && actual !== requested) { track.stop(); throw Error(); }
+      if (((changingFilter || headphones) && actual !== requested) || (changingMode && track.getSettings().echoCancellation === headphones)) { track.stop(); throw Error(); }
+      if (changingInput && input && track.getSettings().deviceId && track.getSettings().deviceId !== input) {
+        track.stop();
+        throw Error();
+      }
+      selectedInput = input;
       micOptions.audio.noiseSuppression = actual;
+      micOptions.audio.echoCancellation = !headphones;
       const old = original.getAudioTracks()[0];
       if (old) original.removeTrack(old);
       original.addTrack(track);
@@ -686,7 +807,15 @@ dialog button{width:100%;margin-top:12px}
         setNote($('roomNote'), 'Микрофон включён.');
         return;
       }
-      setNote($('roomNote'), !changingFilter ? 'Микрофон подключён заново.' :
+      if (changingInput) {
+        micNote('Микрофон переключён.');
+        return;
+      }
+      if (changingMode) {
+        micNote(headphones ? 'Обработка голоса отключена. Используйте наушники, чтобы не было эха.' : 'Подавление эха включено.');
+        return;
+      }
+      micNote(!changingFilter ? 'Микрофон подключён заново.' :
         requested ? 'Если голос обрывается, отключите подавление шума.' : 'Подавление шума выключено.');
     } catch {
       if (original !== localStream) return;
@@ -695,15 +824,18 @@ dialog button{width:100%;margin-top:12px}
         setNote($('roomNote'), noMic, true);
         return;
       }
-      setNote($('roomNote'), changingFilter ?
+      micNote(changingInput ? 'Не удалось выбрать этот микрофон. Проверьте подключение.' : changingMode ? 'Браузер не смог переключить режим наушников.' : changingFilter ?
         'Браузер не смог изменить подавление шума.' :
         'Проверьте доступ к микрофону и отключите голосовой чат в игре.', true);
     } finally {
-      filter.checked = localStream?.getAudioTracks()[0]?.getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
-      $('muteBtn').disabled = filter.disabled = $('repair').disabled = false;
+      if (original === localStream) {
+        showFilter();
+        $('muteBtn').disabled = direct.disabled = filter.disabled = $('repair').disabled = false;
+        listInputs();
+      }
     }
   }
-  const micOptions = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }, video: false };
+  const micOptions = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false }, video: false };
   async function lock() { try { if (navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
   function setupBackground() {
     output = audioCtx.createMediaStreamDestination();
@@ -740,7 +872,12 @@ dialog button{width:100%;margin-top:12px}
   let listening = false;
   const noMic = 'Микрофон недоступен. Вы можете слушать и писать. Для разговора разрешите доступ к микрофону и нажмите «Включить».';
   function showFilter() {
-    $('filterRow').hidden = listening || !navigator.mediaDevices?.getSupportedConstraints?.().noiseSuppression;
+    $('soundBtn').hidden = listening;
+    testBtn.hidden = $('boostRow').hidden = !voice;
+    const supports = navigator.mediaDevices?.getSupportedConstraints?.();
+    direct.checked = !micOptions.audio.echoCancellation;
+    $('directRow').hidden = listening || !supports?.echoCancellation;
+    $('filterRow').hidden = listening || direct.checked || !supports?.noiseSuppression;
     filter.checked = localStream.getAudioTracks()[0]?.getSettings().noiseSuppression ?? micOptions.audio.noiseSuppression;
   }
   async function join(name, listenOnly) {
@@ -815,18 +952,35 @@ dialog button{width:100%;margin-top:12px}
   async function startVoice() {
     const raw = decode(location.hash.slice(1).replaceAll('-', '+').replaceAll('_', '/'));
     voiceKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-    await audioCtx.audioWorklet.addModule('/voice-worklet.js');
+    await audioCtx.audioWorklet.addModule('/voice-worklet.js?v=2');
     if (!listening) bindCapture();
   }
   function bindCapture() {
-    if (capture) { capture.port.onmessage = null; capture.port.close(); capture.disconnect(); micSource.disconnect(); }
+    if (capture) { capture.port.onmessage = null; capture.port.postMessage('stop'); capture.port.close(); capture.disconnect(); micSource.disconnect(); }
     capture = new AudioWorkletNode(audioCtx, 'voice-capture');
     micSource = audioCtx.createMediaStreamSource(localStream);
-    micSource.connect(capture);
+    micGain?.disconnect();
+    micGain = audioCtx.createGain();
+    micGain.gain.value = Number(boost.value)/100;
+    micSource.connect(micGain);
+    micGain.connect(capture);
     capture.connect(audioCtx.destination); // The worklet outputs silence locally.
-    capture.port.onmessage = ({ data }) => transmit(data).catch(() => {
-      if (voiceKey) setNote($('roomNote'), 'Ошибка отправки звука. Войдите снова.', true);
-    });
+    const node = capture;
+    let queue = Promise.resolve();
+    capture.port.onmessage = ({ data }) => {
+      const at = performance.now();
+      if (muted) { lastFrame = Date.now(); return; }
+      // Feed only silence into the transport while monitoring locally.
+      if (preview) {
+        previewFrame(data);
+        data = new ArrayBuffer(1280);
+      }
+      queue = queue.then(() => {
+        if (node === capture && performance.now() - at < 240) return transmit(data);
+      }).catch(() => {
+        if (voiceKey) setNote($('roomNote'), 'Ошибка отправки звука. Войдите снова.', true);
+      });
+    };
   }
 
   async function transmit(data) {
@@ -846,7 +1000,11 @@ dialog button{width:100%;margin-top:12px}
   function addListener(id, name, isMuted) {
     const gain = audioCtx.createGain();
     gain.connect(output);
-    const p = { id, name, muted: isMuted, gain, vol: 1, state: 'connecting', next: 0,
+    const player = new AudioWorkletNode(audioCtx, 'voice-playback', {
+      numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[1]
+    });
+    player.connect(gain);
+    const p = { id, name, muted: isMuted, gain, player, vol: 1, state: 'connecting',
       last: 0, received: 0, level: 0, q: Promise.resolve(), meter: { level: () => p.level, stop() {} } };
     peers.set(id, p);
     return p;
@@ -865,28 +1023,11 @@ dialog button{width:100%;margin-top:12px}
     p.state = 'connected';
     clearTimeout(p.timer);
     p.timer = setTimeout(() => { p.level = 0; p.state = 'connecting'; updateStates(); }, 2500);
-    const now = audioCtx.currentTime;
-    if (p.next > now + 0.48 || p.muted) return;
-    const buffer = audioCtx.createBuffer(1, pcm.length, 16000);
-    const out = buffer.getChannelData(0);
+    if (p.muted) return;
     let sum = 0;
-    for (let i = 0; i < pcm.length; i++) {
-      out[i] = pcm[i] / 32768;
-      sum += out[i] ** 2;
-    }
-    p.level = Math.min(1, Math.sqrt(sum / pcm.length) * 5);
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(p.gain);
-    // Prime only after a long interruption. A late packet should not
-    // introduce another 100 ms pause. Rebuild the cushion gradually.
-    if (!p.next || p.next < now - 0.25) p.next = now + 0.14;
-    if (p.next < now) p.next = now + 0.005;
-    const lead = p.next - now;
-    const rate = lead < 0.09 ? 0.98 : lead > 0.22 ? 1.02 : 1;
-    source.playbackRate.value = rate;
-    source.start(p.next);
-    p.next += buffer.duration / source.playbackRate.value;
+    for (let i = 0; i < pcm.length; i++) sum += pcm[i] * pcm[i];
+    p.level = Math.min(1, Math.sqrt(sum / pcm.length) * 5 / 32768);
+    p.player.port.postMessage(pcm, [pcm.buffer]);
     if (p.received === 1 || p.received % 10 === 0) updateStates();
   }
 
@@ -916,7 +1057,7 @@ dialog button{width:100%;margin-top:12px}
     else if (m.type === 'banned') { endCall('Хозяин комнаты убрал вас из этого звонка, войти снова нельзя.', true); }
     else if (m.type === 'kicked') { endCall('Хозяин комнаты убрал вас из звонка.', true); }
     else if (m.type === 'host') { hostId = m.id; render(); }
-    else if (m.type === 'mute') { const p = peers.get(m.id); if (p) { p.muted = m.muted; updateStates(); } }
+    else if (m.type === 'mute') { const p = peers.get(m.id); if (p) { p.muted = m.muted; if (m.muted) p.player?.port.postMessage('reset'); updateStates(); } }
     else if (m.type === 'joined') {
       wantCode = false;
       if (retries) {
@@ -1021,6 +1162,10 @@ dialog button{width:100%;margin-top:12px}
     if (!p) return;
     clearTimeout(p.timer);
     p.pc?.close();
+    if (p.player) {
+      p.player.port.postMessage('stop');
+      p.player.disconnect();
+    }
     if (p.meter) p.meter.stop();
     try { if (p.src) p.src.disconnect(); if (p.gain) p.gain.disconnect(); } catch (e) {}
     if (p.el) p.el.srcObject = null;
@@ -1030,9 +1175,9 @@ dialog button{width:100%;margin-top:12px}
   function makeMeter(stream) {
     const src = audioCtx.createMediaStreamSource(stream), an = audioCtx.createAnalyser();
     an.fftSize = 512; src.connect(an);
-    const buf = new Uint8Array(an.fftSize);
+    const buf = new Float32Array(an.fftSize);
     return {
-      level() { an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; } return Math.min(1, Math.sqrt(s / buf.length) * 5); },
+      level() { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = buf[i]; s += v * v; } return Math.min(1, Math.sqrt(s / buf.length) * 5); },
       stop() { try { src.disconnect(); } catch (e) {} }
     };
   }
@@ -1148,7 +1293,19 @@ dialog button{width:100%;margin-top:12px}
       const sp = performance.now() - el.lastVoice < 240 && !el.classList.contains('muted');
       if (sp !== el.classList.contains('speaking')) { el.classList.toggle('speaking', sp); el.querySelector('.st').textContent = label(key); }
     };
-    if (selfMeter && myId) apply('me', muted ? 0 : selfMeter.level());
+    if (selfMeter && myId) {
+      const level = muted ? 0 : selfMeter.level() * (voice ? Number(boost.value)/100 : 1);
+      apply('me', Math.min(1,level));
+      if (sound.open) {
+        peak = muted ? 0 : Math.max(peak*0.93, level);
+        const bar = $('signal').firstElementChild;
+        bar.style.transform = 'scaleX('+Math.min(1,Math.sqrt(peak))+')';
+        bar.style.background = peak >= 1 ? '#ff9f65' : '#4bdfa0';
+        const hint = muted ? 'Микрофон выключен.' : peak >= 1 ? 'Громко. Если слышен хрип, уменьшите усиление.' :
+          peak < 0.005 ? 'Скажите несколько слов.' : 'Микрофон улавливает звук.';
+        if ($('signalText').textContent !== hint) $('signalText').textContent = hint;
+      }
+    }
     for (const p of peers.values()) if (p.meter) apply(p.id, p.muted ? 0 : p.meter.level());
     if (myId) animation = requestAnimationFrame(tick);
   }
@@ -1160,6 +1317,7 @@ dialog button{width:100%;margin-top:12px}
     setMuted(!muted);
   }
   function setMuted(value) {
+    stopPreview();
     muted = value;
     localStream.getAudioTracks().forEach((t) => { t.enabled = !muted; });
     lastSound = Date.now(); showMicState();
@@ -1175,7 +1333,7 @@ dialog button{width:100%;margin-top:12px}
     $('muteTxt').textContent = listening ? 'Включить' : muted ? 'Выключен' : 'Микрофон';
   }
   $('muteBtn').addEventListener('click', toggleMute);
-  document.addEventListener('keydown', (e) => { if (!e.repeat && (e.key === 'm' || e.key === 'ь') && myId && !$('chat').open && e.target.tagName !== 'INPUT') toggleMute(); });
+  document.addEventListener('keydown', (e) => { if (!e.repeat && (e.key === 'm' || e.key === 'ь') && myId && !$('chat').open && !sound.open && e.target.tagName !== 'INPUT') toggleMute(); });
 
   async function copyLink() {
     try {
@@ -1221,13 +1379,18 @@ dialog button{width:100%;margin-top:12px}
     clearInterval(watchdog);
     if (keepEl) { keepEl.pause(); keepEl.srcObject = null; keepEl.remove(); keepEl = null; }
     output?.stream.getTracks().forEach(t => t.stop());
-    micSource = output = null;
+    stopPreview();
+    sound.close();
+    micSource = output = micGain = null;
+    selectedInput = '';
+    boost.value = 100;
+    boost.oninput();
     try { navigator.mediaSession?.setMicrophoneActive?.(false); } catch {}
     try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
     if (wl) { wl.release().catch(() => {}); wl = null; }
     try { if (navigator.mediaSession) navigator.mediaSession.playbackState = 'none'; } catch (e) {}
     myId = null; hostId = null; listening = muted = false; localStream = null;
-    $('muteBtn').disabled = filter.disabled = $('repair').disabled = false;
+    $('muteBtn').disabled = direct.disabled = filter.disabled = $('repair').disabled = false;
     $('muteBtn').classList.remove('on'); $('muteBtn').querySelector('.rb').innerHTML = icon('mic'); $('muteTxt').textContent = 'Микрофон';
     roomEl.classList.add('hidden'); roomEl.style.display = ''; lobby.classList.remove('hidden');
     setNote(note, message, isErr);
