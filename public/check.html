@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Линия — проверка связи</title>
+<style>
+body{max-width:29rem;margin:10vh auto;padding:0 20px;font:17px/1.5 system-ui;background:#090716;color:#f8f6ff}
+h1{font-size:26px}p{color:#c7c1de}a{color:#b6a3ff}li{margin:12px 0}
+button{background:#6546cb;color:white;border:0;border-radius:20px;padding:12px 18px;font:inherit;margin:12px 20px 12px 0}
+</style>
+<h1>Линия · Проверка связи</h1>
+<p>Комната не создаётся. Микрофон и камера выключены.</p>
+<ul aria-live="polite">
+<li>Адрес сайта — доступен</li>
+<li id="home">Главная — проверяем…</li>
+<li id="app">Программа звонка — проверяем…</li>
+<li id="codec">Звук — проверяем загрузку…</li>
+<li id="socket">WebSocket — проверяем…</li>
+</ul>
+<button onclick="location.reload()">Повторить</button><a href="/">На главную</a>
+<script>
+const start = performance.now();
+function show(id,label,ok){
+  document.getElementById(id).textContent=label+' — '+(ok?'ОК, '+Math.round(performance.now()-start)+' мс':'нет ответа или ошибка');
+}
+async function check(id,label,path,marker){
+  const task = new AbortController();
+  const timeout = setTimeout(()=>task.abort(),15000);
+  try{
+    const r=await fetch(path,{cache:'no-store',signal:task.signal});
+    show(id,label,r.ok && (await r.text()).includes(marker));
+  }catch{ show(id,label,false); }
+  finally{clearTimeout(timeout);}
+}
+check('home','Главная','/','</html>');
+check('app','Программа звонка','/app.js?v=1','pagehide');
+check('codec','Загрузка звука','/voice-codec.js','VoiceCodec');
+try{
+  const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  const end=ok=>{
+    clearTimeout(timer);
+    ws.onclose=ws.onopen=null;
+    show('socket','WebSocket',ok);
+    ws.close();
+  };
+  const timer=setTimeout(()=>end(false),15000);
+  ws.onopen=()=>end(true);
+  ws.onclose=()=>end(false);
+}catch{show('socket','WebSocket',false);}
+</script>
+</html>

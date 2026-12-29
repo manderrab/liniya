@@ -11,9 +11,28 @@ const PORT = process.env.PORT || 3000;
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 
 const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
-app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-
+// Compress only the static shell. No invitation URL, ICE credentials or room data in the cache.
+const fs = require('node:fs');
+const zlib = require('node:zlib');
+const publicDir = path.join(__dirname, 'public');
+for (const name of ['index.html','app.js','camera.js','voice-codec.js','voice-worklet.js']) {
+  const identity = fs.readFileSync(path.join(publicDir, name));
+  const variants = {
+    identity, gzip:zlib.gzipSync(identity,{level:9}),
+    br:zlib.brotliCompressSync(identity,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:6}})
+  };
+  const page = name === 'index.html';
+  app.get(page ? ['/', '/index.html', '/r/:id'] : '/' + name, (req,res) => {
+    res.vary('Accept-Encoding');
+    const coding = req.acceptsEncodings('br','gzip','identity');
+    if (!coding) return res.sendStatus(406);
+    if (coding !== 'identity') res.set('Content-Encoding',coding);
+    res.type(page ? 'html' : 'js');
+    res.set('Cache-Control', page ? 'no-cache' : 'public, max-age=300');
+    res.send(variants[coding]);
+  });
+}
+app.use(express.static(publicDir));
 // Список серверов для соединения. Если заданы METERED_DOMAIN и METERED_API_KEY,
 // добавляется TURN-сервер: он нужен тем, у кого прямое соединение невозможно (например, мобильный интернет).
 let iceCache = { at: 0, servers: null, region: '' };
