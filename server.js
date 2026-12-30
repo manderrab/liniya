@@ -146,7 +146,7 @@ setInterval(()=>{
 
 app.post('/join-code', express.json({limit:'2kb'}), (req,res)=>{
   res.set('Cache-Control','no-store');
-  const ip = (process.env.RENDER && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
+  const ip = (process.env.RAILWAY_SERVICE_ID && req.headers['x-real-ip']) || (process.env.RENDER && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
   let entry = attempts.get(ip);
   if (!entry || entry.until <= Date.now()) {
     entry = {count:0,until:Date.now()+60_000};

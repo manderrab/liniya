@@ -63,12 +63,12 @@ module.exports = function accounts(app,rooms,send,db) {
   app.post('/account-api/:action',express.json({limit:'820kb'}),async(req,res)=>{
     try{
       const action=req.params.action, body=req.body || {};
-      const ip=(process.env.RENDER && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
+      const ip=(process.env.RAILWAY_SERVICE_ID && req.headers['x-real-ip']) || (process.env.RENDER && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
       limit('api'+ip,400);
       if(!ready) ready=db.exec(schema).then(prune).catch(e=>{ready=null;throw e;});
       await ready;
       const session=digest((req.headers.cookie||'').match(/(?:^|; *)lin_session=([a-f0-9]{64})/)?.[1]||'');
-      const opts={httpOnly:true,secure:!!process.env.RENDER || req.secure,sameSite:'lax',path:'/'};
+      const opts={httpOnly:true,secure:!!(process.env.RENDER || process.env.RAILWAY_SERVICE_ID) || req.secure,sameSite:'lax',path:'/'};
       if(action==='logout'){
         await query('DELETE FROM lin_sessions WHERE token=$1',session);
         res.clearCookie(cookie,opts);

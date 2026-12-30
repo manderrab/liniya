@@ -15,11 +15,24 @@ button{background:#6546cb;color:white;border:0;border-radius:20px;padding:12px 1
 <li id="home">Главная — проверяем…</li>
 <li id="app">Программа звонка — проверяем…</li>
 <li id="codec">Звук — проверяем загрузку…</li>
+<li id="accounts">Аккаунты и чаты — проверяем…</li>
 <li id="socket">WebSocket — проверяем…</li>
 </ul>
 <button onclick="location.reload()">Повторить</button><a href="/">На главную</a>
 <script>
 const start = performance.now();
+// An anonymous home request returns 401 only after the session lookup succeeds.
+async function checkAccounts(){
+  const task = new AbortController();
+  const timer = setTimeout(()=>task.abort(),15000);
+  try{
+    const r=await fetch('/account-api/home',{method:'POST',credentials:'omit',
+      headers:{'Content-Type':'application/json','X-Liniya':'1'},body:'{}',signal:task.signal});
+    show('accounts','Аккаунты и чаты',r.status===401 && !!(await r.json()).error);
+  }catch{show('accounts','Аккаунты и чаты',false);}
+  finally{clearTimeout(timer);}
+}
+checkAccounts();
 function show(id,label,ok){
   document.getElementById(id).textContent=label+' — '+(ok?'ОК, '+Math.round(performance.now()-start)+' мс':'нет ответа или ошибка');
 }
