@@ -147,12 +147,14 @@
     if (camera || loadingCamera) return;
     loadingCamera = true;
     const script = document.createElement('script');
-    script.src = '/camera.js?v=1';
+    script.src = '/camera.js?v=2';
     script.onerror = () => { loadingCamera = false; };
     script.onload = () => {
       loadingCamera = false;
       camera = window.createCamera?.({
         peers, send:(id,video)=>sendSignal(id,{video}),
+        getKey:()=>voice ? voiceKey : null,
+        ownId:()=>myId, encode, decode, header,
         config:()=>voice ? null : ICE, fallback:defaultIce,
         congested:()=>ws?.bufferedAmount > 8192,
         note:message=>setNote($('roomNote'),message,!!message)
@@ -390,10 +392,34 @@
       try { ms.setActionHandler('togglemicrophone', toggleMute); } catch (e) {}
     }
   }
+  const gaming = $('gaming');
+  let hiddenMic, retryMic;
+  function speakingTrack() {
+    return myId && gaming.checked && !listening && !muted && localStream?.getAudioTracks()[0];
+  }
+  async function restoreTrack(track) {
+    if (document.hidden || !track || track !== speakingTrack() || track.readyState !== 'ended') return;
+    try {
+      const permission = await navigator.permissions.query({name:'microphone'});
+      if (permission.state === 'granted' && !document.hidden && track === speakingTrack() &&
+          navigator.audioSession?.state !== 'interrupted') await refreshMic(false);
+    } catch { showMicState(); }
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && myId) lock();
+    clearTimeout(retryMic);
+    if (document.hidden) {
+      hiddenMic = speakingTrack();
+      if (gaming.checked) camera?.audioOnly();
+    } else if (myId) {
+      lock();
+      const track = hiddenMic;
+      hiddenMic = null;
+      if (track) retryMic = setTimeout(()=>restoreTrack(track),1200);
+    }
     recoverAudio();
   });
+  navigator.audioSession?.addEventListener?.('statechange',recoverAudio);
+  navigator.mediaDevices?.addEventListener?.('devicechange',recoverAudio);
   window.addEventListener('focus', () => recoverAudio());
   document.addEventListener('resume', () => recoverAudio());
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -500,7 +526,8 @@
     micGain.gain.value = Number(boost.value)/100;
     micSource.connect(micGain);
     micGain.connect(capture);
-    capture.connect(audioCtx.destination); // The worklet outputs silence locally.
+    // The worklet emits only silence. Keep it on the same live graph as remote voices.
+    capture.connect(output);
     const node = capture;
     let queue = Promise.resolve();
     capture.port.onmessage = ({ data }) => {
@@ -909,6 +936,9 @@
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
   function endCall(message, isErr) {
     camera?.reset();
+    clearTimeout(retryMic);
+    hiddenMic = null;
+    gaming.checked = false;
     showCode(null);
     clearTimeout(reconnectTimer);
     resetChat();

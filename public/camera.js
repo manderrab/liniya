@@ -1,5 +1,5 @@
 // One video-only connection per requested direction. Neither side touches the mic.
-window.createCamera = function ({peers, send, config, fallback, congested, note}) {
+window.createCamera = function ({peers, send, getKey, ownId, encode, decode, header, config, fallback, congested, note}) {
   const panel = document.getElementById('cameras');
   const toggle = document.getElementById('cameraBtn');
   const big = document.getElementById('bigCam');
@@ -8,7 +8,15 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
   let local, generation = 0, facing = 'user', cached, expires = 0;
   if (!window.RTCPeerConnection) return;
   big.querySelector('button').onclick = () => big.close();
-  big.onclose = () => { screen.srcObject = null; };
+  const large = new Image();
+  large.hidden = true;
+  big.prepend(large);
+  let expanded;
+  big.onclose = () => {
+    expanded = null;
+    screen.srcObject = null;
+    large.removeAttribute('src');
+  };
 
   function button(label, fn, cls = '') {
     const b = document.createElement('button');
@@ -20,32 +28,45 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
   function clear(id) {
     const tile = tiles.get(id);
     if (!tile) return;
+    if (expanded && tile.contains(expanded)) big.close();
     const video = tile.querySelector('video');
     if (video) {
-      if (screen.srcObject === video.srcObject) big.close();
       video.srcObject = null;
     }
     tile.remove();
     tiles.delete(id);
   }
-  function display(id, stream) {
+  function display(id, stream, image = null) {
     clear(id);
     const mine = id === 'me';
     const name = mine ? 'Вы' : peers.get(id).name;
     const tile = document.createElement('div');
     tile.className = 'camTile';
-    const video = document.createElement('video');
-    video.autoplay = video.muted = video.playsInline = true;
-    video.srcObject = stream;
+    const video = image || document.createElement('video');
+    if (!image) {
+      video.autoplay = video.muted = video.defaultMuted = video.playsInline = true;
+      video.srcObject = stream;
+    }
     if (mine && facing === 'user') video.style.transform = 'scaleX(-1)';
     const zoom = button('', () => {
-      screen.style.transform = video.style.transform;
-      screen.srcObject = stream;
+      if (tile.classList.contains('waiting')) {
+        video.play().catch(()=>{});
+        return;
+      }
+      expanded = video;
+      screen.hidden = !!image;
+      large.hidden = !image;
+      if (image) large.src = image.src;
+      else {
+        screen.style.transform = video.style.transform;
+        screen.srcObject = stream;
+      }
       big.showModal();
+      if (!image) screen.play().catch(()=>{});
     }, 'zoom');
     zoom.setAttribute('aria-label','Развернуть видео · ' + name);
     const label = document.createElement('span');
-    label.textContent = name;
+    label.textContent = image ? name+' · Резерв' : name;
     zoom.append(video,label);
     tile.append(zoom);
     if (mine) {
@@ -57,6 +78,30 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
     } else tile.append(button('Скрыть', () => stopWatching(id), 'action'));
     tiles.set(id,tile);
     panel.append(tile);
+    if (image) return;
+    video.play().catch(()=>{});
+    if (mine) return;
+    const c = incoming.get(id);
+    tile.classList.add('waiting');
+    label.textContent = 'Ждём видео…';
+    if (getKey()) tile.append(button('Резерв',()=>backup(id,c),'reserve'));
+    const ready = () => {
+      if (incoming.get(id) !== c || !video.videoWidth || video.readyState < 2) return;
+      clearTimeout(c.timeout);
+      tile.classList.remove('waiting');
+      label.textContent = name;
+      c.lastFrame = Date.now();
+    };
+    video.onplaying = ready;
+    video.onloadeddata = () => video.play().catch(()=>{ label.textContent = 'Нажмите для запуска'; });
+    stream.getVideoTracks()[0].onunmute = () => video.play().catch(()=>{});
+    c.timer = setInterval(()=>{
+      if (!c.lastFrame) return;
+      const count = video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+      if (count !== c.count || document.hidden) c.lastFrame = Date.now();
+      else if (Date.now() - c.lastFrame > 6500) c.fail();
+      c.count = count;
+    },1200);
   }
   function promptWatch(id) {
     clear(id);
@@ -176,6 +221,85 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
     await c.sender.setParameters(p);
     c.low = low;
   }
+  // Only encrypted rooms support the lower-rate backup. Pull at most one frame
+  // per round trip, so a slow viewer cannot build up a queue of old pictures.
+  function backup(id, old) {
+    if (incoming.get(id) !== old || old.backup || !getKey()) return;
+    close(incoming,id);
+    clear(id);
+    const c = {token:old.token,backup:true,seq:0};
+    incoming.set(id,c);
+    const waiting = button('Подключаем резерв · Отмена',()=>stopWatching(id));
+    tiles.set(id,waiting);
+    panel.append(waiting);
+    c.fail = () => {
+      if (incoming.get(id) !== c) return;
+      stopWatching(id);
+      note('Кадры не пришли. Обновите страницу на обоих устройствах и повторите просмотр.');
+    };
+    c.ask = () => {
+      if (incoming.get(id) !== c) return;
+      if (!congested()) send(id,{type:'pull',token:c.token,seq:++c.seq});
+      c.timer = setTimeout(c.ask,1800);
+    };
+    c.timeout = setTimeout(c.fail,12000);
+    c.ask();
+  }
+  async function snapshot(id,m) {
+    if (!local || !getKey() || !Number.isSafeInteger(m.seq) || congested()) return;
+    let c = outgoing.get(id);
+    if (c && c.token !== m.token) return;
+    if (!c?.backup) {
+      close(outgoing,id);
+      c = {token:m.token,backup:true,canvas:document.createElement('canvas')};
+      outgoing.set(id,c);
+    }
+    const source = tiles.get('me')?.querySelector('video');
+    if (!source?.videoWidth || source.readyState < 2 || Date.now()-c.last < 190) return;
+    c.last = Date.now();
+    const canvas = c.canvas;
+    const scale = Math.min(1,256/Math.max(source.videoWidth,source.videoHeight));
+    canvas.width = Math.round(source.videoWidth*scale);
+    canvas.height = Math.round(source.videoHeight*scale);
+    canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+    let bytes;
+    for (const q of [.50,.32,.18,.10]) {
+      bytes = canvas.toDataURL('image/jpeg',q).split(',')[1];
+      if (bytes.length <= 6600) break;
+    }
+    if (!bytes || bytes.length > 6600) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt({
+      name:'AES-GCM',iv,additionalData:header(ownId(),'camera/'+id+'/'+c.token+'/'+m.seq)
+    },getKey(),decode(bytes));
+    if (outgoing.get(id) === c && !congested()) {
+      send(id,{type:'frame',token:c.token,seq:m.seq,body:encode(iv)+encode(new Uint8Array(cipher))});
+    }
+  }
+  async function paint(id,c,m) {
+    if (!c?.backup || m.token !== c.token || m.seq !== c.seq || c.busy ||
+        typeof m.body !== 'string' || m.body.length > 6800) return;
+    c.busy = true;
+    try {
+      const plain = await crypto.subtle.decrypt({
+        name:'AES-GCM',iv:decode(m.body.slice(0,16)),
+        additionalData:header(id,'camera/'+ownId()+'/'+c.token+'/'+m.seq)
+      },getKey(),decode(m.body.slice(16)));
+      const frame = new Image();
+      frame.src = 'data:image/jpeg;base64,'+encode(new Uint8Array(plain));
+      await frame.decode();
+      if (incoming.get(id) !== c || c.seq !== m.seq) return;
+      clearTimeout(c.timer);
+      clearTimeout(c.timeout);
+      if (!c.image) {
+        c.image = frame;
+        display(id,null,frame);
+      } else c.image.src = frame.src;
+      if (expanded === c.image) large.src = frame.src;
+      c.timeout = setTimeout(c.fail,12000);
+      c.timer = setTimeout(c.ask,210);
+    } finally { c.busy = false; }
+  }
   function open(id,token,sending) {
     const map = sending ? outgoing : incoming;
     close(map,id);
@@ -188,19 +312,21 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
       if (sending) {
         transmit({type:'failed'});
         close(map,id);
+      } else if (getKey()) {
+        backup(id,c);
       } else {
         stopWatching(id);
         note('Видео не подключилось. Можно снова нажать «Смотреть».');
       }
     };
-    c.timeout = setTimeout(c.fail,30000);
+    c.timeout = setTimeout(c.fail,!sending && getKey() ? 9000 : 30000);
     c.queue = Promise.resolve().then(async () => {
       const settings = await ice();
       if (!active()) return;
       const pc = c.pc = new RTCPeerConnection(settings);
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed') c.fail();
-        if (pc.connectionState === 'connected') clearTimeout(c.timeout);
+        if (sending && pc.connectionState === 'connected') clearTimeout(c.timeout);
       };
       pc.onicecandidate = e => { if (e.candidate) transmit({type:'ice',candidate:e.candidate}); };
       if (!sending) {
@@ -233,6 +359,8 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
       return;
     }
     if (typeof m.token !== 'string' || m.token.length > 64) return;
+    if (m.type === 'pull') return snapshot(id,m).catch(()=>{});
+    if (m.type === 'frame') return paint(id,incoming.get(id),m).catch(()=>{});
     if (m.type === 'watch') {
       if (local) open(id,m.token,true);
       else send(id,{type:'off'});
@@ -243,7 +371,7 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
       return;
     }
     const c = (m.sending ? incoming : outgoing).get(id);
-    if (!c || c.token !== m.token) return;
+    if (!c || c.backup || c.token !== m.token) return;
     if (m.type === 'failed') return c.fail();
     c.queue = c.queue.then(async () => {
       const pc = c.pc;
@@ -261,5 +389,9 @@ window.createCamera = function ({peers, send, config, fallback, congested, note}
       }
     }).catch(c.fail);
   }
-  return {announce,receive,remove,disconnect,reset(){stop();disconnect();cached=null;}};
+  function audioOnly() {
+    if (toggle.getAttribute('aria-pressed') === 'true') stop();
+    for (const id of [...incoming.keys()]) stopWatching(id);
+  }
+  return {announce,receive,remove,disconnect,audioOnly,reset(){stop();disconnect();cached=null;}};
 };

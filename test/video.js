@@ -5,10 +5,11 @@ const { once } = require('node:events');
 const Turn = require('node-turn');
 
 async function run() {
+  const backup = process.argv.includes('--backup');
   const relay = process.argv.includes('--relay');
-  const turn = new Turn({authMech:'long-term',credentials:{viewer:'local-only'},listeningPort:3480,listeningIps:['127.0.0.1'],relayIps:['127.0.0.1']});
+  const turn = new Turn({authMech:'long-term',credentials:{viewer:'local-only'},listeningPort:backup?3481:3480,listeningIps:['127.0.0.1'],relayIps:['127.0.0.1']});
   turn.start();
-  const server = spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'31980'},stdio:['ignore','pipe','inherit']});
+  const server = spawn(process.execPath,['server.js'],{env:{...process.env,PORT:backup?'31981':'31980'},stdio:['ignore','pipe','inherit']});
   let browser;
   try {
     await once(server.stdout,'data');
@@ -16,12 +17,12 @@ async function run() {
       '--allow-loopback-in-peer-connection','--disable-features=WebRtcHideLocalIpsWithMdns',
       '--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
     const errors = [];
-    let url = 'http://127.0.0.1:31980/';
+    let url = backup ? 'http://127.0.0.1:31981/' : 'http://127.0.0.1:31980/';
     async function join(name,width) {
       const p = await browser.newPage({viewport:{width,height:820}});
       p.setDefaultTimeout(13000);
       p.on('pageerror',err=>errors.push(err.message));
-      await p.route('**/ice',route=>route.fulfill({json:{iceServers:[relay ? {urls:'turn:127.0.0.1:3480',username:'viewer',credential:'local-only'} : {urls:'stun:127.0.0.1:3480'}]}}));
+      await p.route('**/ice',route=>route.fulfill({json:{iceServers:[relay ? {urls:'turn:127.0.0.1:3480',username:'viewer',credential:'local-only'} : {urls:backup?'stun:127.0.0.1:3481':'stun:127.0.0.1:3480'}]}}));
       await p.addInitScript(require('./monitor'));
       await p.addInitScript(forceRelay=>{
         if (forceRelay) {
@@ -68,7 +69,51 @@ async function run() {
     };
     const a=await join('Anna',390), b=await join('Bob',1280);
     await a.click('#cameraBtn');
+    const pixels = async selector => b.waitForFunction(sel=>{
+      const v = document.querySelector(sel);
+      if (!v || !(v.videoWidth || v.naturalWidth)) return false;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(v,0,0,32,32);
+      return ctx.getImageData(0,0,32,32).data.some((x,i)=>i%4!==3 && x>80);
+    },selector);
+    if (backup) {
+      // Allow the offer and ontrack, suppress the answer. No remote frames can arrive via RTC.
+      await b.evaluate(()=>{
+        const send = WebSocket.prototype.send;
+        WebSocket.prototype.send = function(raw) {
+          if (JSON.parse(raw).data?.video?.type !== 'sdp') send.call(this,raw);
+        };
+      });
+      await b.getByText('Смотреть · Anna').click();
+      await b.waitForSelector('.camTile.waiting');
+      await pixels('.zoom img');
+      const first = await b.locator('.zoom img').getAttribute('src');
+      await b.click('.zoom');
+      await pixels('#bigCam img');
+      await b.waitForFunction(src=>document.querySelector('#bigCam img').src!==src,first);
+      const n = await b.evaluate(()=>window.played);
+      await b.waitForFunction(before=>window.played>before+5,n);
+      await b.click('#bigCam button');
+      await b.click('.camTile .action');
+      await b.getByText('Смотреть · Anna').click();
+      await b.click('.reserve');
+      await pixels('.zoom img');
+      await a.click('#soundBtn');
+      await a.check('#gaming');
+      await a.click('#sound form button');
+      await a.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await b.waitForSelector('.camTile',{state:'detached'});
+      assert(await a.evaluate(()=>cam.readyState==='ended'));
+      assert.deepEqual(errors,[]);
+      console.log('Blocked RTC answer: automatic and manual backup, changing visible frames, audio and stop OK');
+      return;
+    }
     await watch(b,'Anna');
+    await pixels('.zoom video');
     await b.click('.zoom');
     await b.waitForSelector('#bigCam[open]');
     await b.click('#bigCam button');

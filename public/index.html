@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <script defer src="/voice-codec.js"></script>
-<script defer src="/app.js?v=1"></script>
+<script defer src="/app.js?v=2"></script>
 <style>
 :root{--bg:#07050f;--ink:#ece8ff;--mut:#8d86a8;--pur:#8b6cff;--pur2:#b9a4ff;--glass:rgba(255,255,255,.045);--bd:rgba(150,120,255,.2);--red:#e0284f;--grn:#38d97a;font-family:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -195,16 +195,20 @@ dialog button{width:100%;margin-top:12px}
 #cameras:not(:empty)+.stage{padding:10px 0;margin:0 auto;width:100%}
 #room #cameras:not(:empty)+.stage .av{width:50px;height:50px;font-size:23px}
 .camTile{position:relative;min-width:0;flex:1 1 28%;max-width:530px;background:#100e21;border-radius:16px;overflow:hidden}
-.camTile video,#bigCam video{display:block;width:100%;height:100%;object-fit:contain;background:#060510}
-.camTile video{height:clamp(125px,27dvh,310px)}
+.camTile :is(video,img),#bigCam :is(video,img){display:block;width:100%;height:100%;object-fit:contain;background:#060510}
+.camTile :is(video,img){height:clamp(125px,27dvh,310px)}
 .camTile button,#bigCam button,#cameras>button{cursor:pointer;background:#27213d;color:white;border:1px solid #ffffff30;border-radius:20px;padding:9px 13px;font:inherit}
 .camTile .zoom{display:block;padding:0;width:100%;border:0;border-radius:0}
 .camTile span{position:absolute;bottom:6px;left:6px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#000a;border-radius:10px;padding:4px 8px;font-size:13px}
 .camTile .action,#bigCam button{position:absolute;right:5px;top:5px;background:#0c0925ce;width:auto;margin:0;min-height:40px}
+#bigCam [hidden]{display:none}
+.camTile .reserve{position:absolute;top:5px;left:5px;font-size:12px;padding:7px;background:#100e21dc}
+.camTile.waiting .zoom video{opacity:.01}
+.camTile.waiting .zoom span{bottom:42%;max-width:95%;left:50%;transform:translateX(-50%)}
 #bigCam{width:100vw;max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:0;background:#060510}
 #cameraBtn[aria-pressed=true] .rb{background:#6947d6;border-color:#ad96ff}
 #cameraBtn[aria-pressed=true] path{display:none}
-@media(max-width:600px){#room .bar{gap:2px}#cameras:not(:empty)~.bar{position:sticky;bottom:0;z-index:3;padding:12px 0 max(6px,env(safe-area-inset-bottom));background:#0e0b20f5;border-radius:20px}.ctl{font-size:11px;min-width:0;width:20%;padding:0}.camTile{flex-basis:44%}.camTile video{height:18dvh}.camTile:only-child video{height:27dvh}.camTile .action{font-size:12px;padding:5px 9px}}
+@media(max-width:600px){#room .bar{gap:2px}#cameras:not(:empty)~.bar{position:sticky;bottom:0;z-index:3;padding:12px 0 max(6px,env(safe-area-inset-bottom));background:#0e0b20f5;border-radius:20px}.ctl{font-size:11px;min-width:0;width:20%;padding:0}.camTile{flex-basis:44%}.camTile :is(video,img){height:18dvh}.camTile:only-child video{height:27dvh}.camTile .action{font-size:12px;padding:5px 9px}}
 </style>
 </head>
 <body>
@@ -251,7 +255,10 @@ dialog button{width:100%;margin-top:12px}
     <dialog id="help">
       <h2>Как позвонить?</h2>
       <ol><li>Нажмите «Начать звонок» или «Подключиться» и разрешите доступ к микрофону. Или выберите «Слушать и писать», чтобы войти без него. Кнопка «Включить» в комнате позволит заговорить позже.</li><li>Отправьте полную ссылку или назовите код. В течение 5 минут любой, кто знает код, может войти через «Войти по коду». Для приватного разговора отключите код.</li><li>Когда собеседник подключится, вы услышите сигнал.</li></ol>
-      <p>«Камера» показывает вас всем участникам комнаты, в том числе вошедшим позже. «Смотреть» открывает видео собеседника. Видео идёт через WebRTC и расходует дополнительный трафик. При прямом подключении участникам может быть виден ваш IP-адрес.</p>
+      <p>«Камера» показывает вас всем участникам комнаты, в том числе вошедшим позже. «Смотреть» открывает видео собеседника. Видео расходует дополнительный трафик. В обычных комнатах при сбое WebRTC включается резервная передача зашифрованных кадров через сервер с меньшей частотой. При прямом подключении участникам может быть виден ваш IP-адрес.</p>
+      <details><summary>Во время игры и установка на экран</summary>
+      <p>Откройте главную страницу без ссылки комнаты. На iPad в Safari выберите «Поделиться» → «На экран Домой». На Android в Chrome откройте меню → «Добавить на главный экран».</p>
+      <p>В звонке включите «Настроить микрофон» → «Режим для игр». Если игра позволяет, оставьте «Линию» видимой во втором окне. Отключите голосовой чат игры. Система может приостановить микрофон или закрыть фоновое окно даже после установки.</p></details>
       <p id="modeInfo">Звук шифруется в браузере и передаётся через сервер. В этом режиме расходуется больше трафика.</p>
       <a id="otherMode" href="/?mode=rtc">Создать звонок через WebRTC</a>
       <form method="dialog"><button class="secondary">Понятно</button></form>
@@ -284,6 +291,8 @@ dialog button{width:100%;margin-top:12px}
         <input type="range" id="boost" min="100" max="300" step="10" value="100">
       </label>
       <div id="micModes">
+      <label><input id="gaming" type="checkbox"> Режим для игр</label>
+      <p>При сворачивании выключаем видео в обе стороны. При возврате пробуем восстановить работавший микрофон, если доступ сохранён. Видео включается вручную.</p>
       <label id="filterRow" hidden><input type="checkbox" id="filter"> Подавлять шум</label>
       <label id="directRow" hidden><input type="checkbox" id="direct"> Я в наушниках</label>
       </div>

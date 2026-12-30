@@ -27,7 +27,10 @@ async function run() {
           const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
           navigator.mediaDevices.getUserMedia = options => {
             window.requests++;
-            return window.deny ? Promise.reject(new DOMException('Denied','NotAllowedError')) : original(options);
+            return window.deny ? Promise.reject(new DOMException('Denied','NotAllowedError')) : original(options).then(stream=>{
+              window.mic = stream.getAudioTracks()[0];
+              return stream;
+            });
           };
           window.WebSocket = class extends WebSocket {
             constructor(...args){super(...args); window.socket = this;}
@@ -71,7 +74,29 @@ async function run() {
       await listener.click('#muteBtn');
       await listener.getByText('Микрофон включён.',{exact:true}).waitFor();
       await hear(host);
+      await listener.click('#soundBtn');
+      await listener.check('#gaming');
+      await listener.click('#sound form button');
+      await listener.evaluate(()=>{
+        const query = navigator.permissions.query.bind(navigator.permissions);
+        navigator.permissions.query = opts=>opts.name==='microphone' ? Promise.resolve({state:'granted'}) : query(opts);
+        window.simulateReturn = ()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+          window.mic.stop();
+          Object.defineProperty(document,'hidden',{value:false,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+        window.previous = window.mic;
+        window.simulateReturn();
+      });
+      await listener.waitForFunction(()=>window.mic!==window.previous && window.mic.readyState==='live');
+      await host.evaluate(()=>window.played=0);
+      await hear(host);
       await listener.click('#muteBtn');
+      const count = await listener.evaluate(()=>{window.simulateReturn();return window.requests;});
+      await new Promise(resolve=>setTimeout(resolve,1600));
+      assert.equal(await listener.evaluate(()=>window.requests),count);
       await host.getByText('Микрофон выключен',{exact:true}).waitFor();
       assert.deepEqual(errors,[]);
       console.log(rtc?'WebRTC':'WS','listen, chat, retry microphone and mute OK');

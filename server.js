@@ -271,6 +271,16 @@ wss.on('connection', (ws) => {
     } else if (m.type === 'signal') {
       const room = rooms.get(ws.roomId);
       const target = room && room.peers.get(m.to);
+      if (m.data?.video?.type === 'frame') {
+        // Drop backup frames before they queue behind voice or chat.
+        const frame = m.data.video;
+        if (!target || target.ws === ws || !ws.roomId.startsWith('voice-') ||
+            room.peers.get(ws.peerId)?.ws !== ws || target.ws.bufferedAmount > 2048 ||
+            raw.length > 7200 || typeof frame.body !== 'string' || frame.body.length > 6800) return;
+        const now = Date.now();
+        if (!ws.videoAt || now - ws.videoAt >= 1000) { ws.videoAt = now; ws.images = 0; }
+        if (++ws.images > 10) return;
+      }
       if (target) send(target.ws, { type: 'signal', from: ws.peerId, data: m.data });
 
     } else if (m.type === 'mute') {
