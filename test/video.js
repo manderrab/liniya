@@ -5,7 +5,8 @@ const { once } = require('node:events');
 const Turn = require('node-turn');
 
 async function run() {
-  const backup = process.argv.includes('--backup');
+  const direct = process.argv.includes('--server');
+  const backup = direct || process.argv.includes('--backup');
   const relay = process.argv.includes('--relay');
   const turn = new Turn({authMech:'long-term',credentials:{viewer:'local-only'},listeningPort:backup?3481:3480,listeningIps:['127.0.0.1'],relayIps:['127.0.0.1']});
   turn.start();
@@ -52,9 +53,18 @@ async function run() {
           window.rate = this.getParameters().encodings[0].maxBitrate;
         };
       },relay);
+      if (direct) await p.addInitScript(()=>{
+        window.RTCPeerConnection = undefined;
+        window.iceRequested = false;
+        const fetch = window.fetch;
+        window.fetch = (...args)=>{
+          if (args[0]==='/ice') window.iceRequested = true;
+          return fetch(...args);
+        };
+      });
       await p.goto(url);
       await p.fill('#name',name);
-      await p.click('#goBtn');
+      await p.click(direct ? '#listenBtn' : '#goBtn');
       await p.waitForSelector('#room');
       assert(await p.evaluate(()=>!window.cam));
       url = p.url();
@@ -67,7 +77,14 @@ async function run() {
         return b.textContent === n && v.videoWidth > 0 && v.currentTime > .25;
       }),name);
     };
-    const a=await join('Anna',390), b=await join('Bob',1280);
+    let a,b;
+    if (direct) {
+      b = await join('Bob',1280);
+      a = await join('Anna',390);
+    } else {
+      a = await join('Anna',390);
+      b = await join('Bob',1280);
+    }
     await a.click('#cameraBtn');
     const pixels = async selector => b.waitForFunction(sel=>{
       const v = document.querySelector(sel);
@@ -77,6 +94,19 @@ async function run() {
       ctx.drawImage(v,0,0,32,32);
       return ctx.getImageData(0,0,32,32).data.some((x,i)=>i%4!==3 && x>80);
     },selector);
+    if (direct) {
+      await b.getByText('Через сервер',{exact:true}).click();
+      await pixels('.zoom img');
+      const first = await b.locator('.zoom img').getAttribute('src');
+      await b.waitForFunction(src=>document.querySelector('.zoom img').src!==src,first);
+      for (const p of [a,b]) assert.equal(await p.evaluate(()=>window.iceRequested),false);
+      await b.click('.camTile .action');
+      await a.click('#cameraBtn');
+      await b.waitForSelector('.watchRow',{state:'detached'});
+      assert.deepEqual(errors,[]);
+      console.log('Listener host, both mics off, no WebRTC, server frames change and stop OK');
+      return;
+    }
     if (backup) {
       // Allow the offer and ontrack, suppress the answer. No remote frames can arrive via RTC.
       await b.evaluate(()=>{
@@ -98,6 +128,17 @@ async function run() {
       await b.click('.camTile .action');
       await b.getByText('Смотреть · Anna').click();
       await b.click('.reserve');
+      await pixels('.zoom img');
+      await b.click('.camTile .action');
+      await a.evaluate(()=>{
+        const send = WebSocket.prototype.send;
+        WebSocket.prototype.send = function(raw) {
+          if (JSON.parse(raw).data?.video?.type !== 'sdp') send.call(this,raw);
+        };
+      });
+      await b.getByText('Смотреть · Anna').click();
+      await b.getByText('Отменить подключение').waitFor();
+      await b.getByText('Через сервер',{exact:true}).click();
       await pixels('.zoom img');
       await a.click('#soundBtn');
       await a.check('#gaming');

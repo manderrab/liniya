@@ -147,7 +147,7 @@
     if (camera || loadingCamera) return;
     loadingCamera = true;
     const script = document.createElement('script');
-    script.src = '/camera.js?v=2';
+    script.src = '/camera.js?v=3';
     script.onerror = () => { loadingCamera = false; };
     script.onload = () => {
       loadingCamera = false;

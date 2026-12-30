@@ -6,7 +6,8 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
   const screen = big.querySelector('video');
   const incoming = new Map(), outgoing = new Map(), tiles = new Map(), available = new Set();
   let local, generation = 0, facing = 'user', cached, expires = 0;
-  if (!window.RTCPeerConnection) return;
+  const tokenForView = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    b=>b.toString(16).padStart(2,'0')).join('');
   big.querySelector('button').onclick = () => big.close();
   const large = new Image();
   large.hidden = true;
@@ -106,15 +107,36 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
   function promptWatch(id) {
     clear(id);
     if (!available.has(id)) return;
-    const b = button('Смотреть · ' + peers.get(id).name, () => {
-      b.textContent = 'Отменить подключение';
-      b.onclick = () => stopWatching(id);
-      const token = crypto.randomUUID();
+    const row = document.createElement('div');
+    row.className = 'watchRow';
+    const name = peers.get(id).name;
+    const watch = button('Смотреть · '+name, () => {
+      const token = tokenForView();
+      watch.textContent = 'Отменить подключение';
+      watch.onclick = () => stopWatching(id);
+      const status = document.createElement('small');
+      status.textContent = 'Ждём ответ · '+name;
+      row.append(status);
       open(id, token, false);
       send(id,{type:'watch',token});
     });
-    tiles.set(id,b);
-    panel.append(b);
+    row.append(watch);
+    if (getKey()) {
+      // Direct entry needs neither an ICE request nor a remote SDP offer.
+      const direct = button('Через сервер', () => {
+        if (!available.has(id)) return;
+        let c = incoming.get(id);
+        if (!c) {
+          c = {token:tokenForView()};
+          incoming.set(id,c);
+        }
+        backup(id,c);
+      }, 'viaServer');
+      direct.title = 'Смотреть через сервер · '+name;
+      row.append(direct);
+    }
+    tiles.set(id,row);
+    panel.append(row);
   }
   function close(map,id) {
     const c = map.get(id);
@@ -229,13 +251,17 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
     clear(id);
     const c = {token:old.token,backup:true,seq:0};
     incoming.set(id,c);
-    const waiting = button('Подключаем резерв · Отмена',()=>stopWatching(id));
+    const waiting = document.createElement('div');
+    waiting.className = 'watchRow';
+    c.status = document.createElement('small');
+    c.status.textContent = 'Через сервер · ждём ответ от '+peers.get(id).name;
+    waiting.append(button('Отмена',()=>stopWatching(id)),c.status);
     tiles.set(id,waiting);
     panel.append(waiting);
     c.fail = () => {
       if (incoming.get(id) !== c) return;
       stopWatching(id);
-      note('Кадры не пришли. Обновите страницу на обоих устройствах и повторите просмотр.');
+      note(c.reason || 'Нет ответа от камеры. Обновите страницу на обоих устройствах и включите камеру снова.');
     };
     c.ask = () => {
       if (incoming.get(id) !== c) return;
@@ -255,7 +281,12 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
       outgoing.set(id,c);
     }
     const source = tiles.get('me')?.querySelector('video');
-    if (!source?.videoWidth || source.readyState < 2 || Date.now()-c.last < 190) return;
+    if (Date.now()-c.last < 190) return;
+    if (!source?.videoWidth || source.readyState < 2 || source.paused || local.muted) {
+      source?.play().catch(()=>{});
+      send(id,{type:'not-ready',token:m.token});
+      return;
+    }
     c.last = Date.now();
     const canvas = c.canvas;
     const scale = Math.min(1,256/Math.max(source.videoWidth,source.videoHeight));
@@ -267,7 +298,13 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
       bytes = canvas.toDataURL('image/jpeg',q).split(',')[1];
       if (bytes.length <= 6600) break;
     }
-    if (!bytes || bytes.length > 6600) return;
+    if (!bytes || bytes.length > 6600) {
+      canvas.width = Math.round(canvas.width/2);
+      canvas.height = Math.round(canvas.height/2);
+      canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+      bytes = canvas.toDataURL('image/jpeg',.25).split(',')[1];
+      if (!bytes || bytes.length > 6600) throw Error('Frame too large');
+    }
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cipher = await crypto.subtle.encrypt({
       name:'AES-GCM',iv,additionalData:header(ownId(),'camera/'+id+'/'+c.token+'/'+m.seq)
@@ -319,7 +356,7 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
         note('Видео не подключилось. Можно снова нажать «Смотреть».');
       }
     };
-    c.timeout = setTimeout(c.fail,!sending && getKey() ? 9000 : 30000);
+    c.timeout = setTimeout(c.fail,!sending && getKey() ? 6000 : 30000);
     c.queue = Promise.resolve().then(async () => {
       const settings = await ice();
       if (!active()) return;
@@ -359,8 +396,19 @@ window.createCamera = function ({peers, send, getKey, ownId, encode, decode, hea
       return;
     }
     if (typeof m.token !== 'string' || m.token.length > 64) return;
-    if (m.type === 'pull') return snapshot(id,m).catch(()=>{});
-    if (m.type === 'frame') return paint(id,incoming.get(id),m).catch(()=>{});
+    if (m.type === 'pull') return snapshot(id,m).catch(()=>{
+      if (outgoing.get(id)?.token === m.token) send(id,{type:'capture-error',token:m.token});
+    });
+    const view = incoming.get(id);
+    if (view?.backup && view.token === m.token) {
+      const explain = reason => {
+        view.reason = reason;
+        view.status.textContent = reason;
+      };
+      if (m.type === 'not-ready') return explain('Камера на паузе. Попросите собеседника открыть вкладку звонка.');
+      if (m.type === 'capture-error') return explain('Камера не передала кадр. Попросите собеседника перезапустить камеру.');
+      if (m.type === 'frame') return paint(id,view,m).catch(()=>explain('Кадр получен, но не открылся. Войдите по новой ссылке.'));
+    }
     if (m.type === 'watch') {
       if (local) open(id,m.token,true);
       else send(id,{type:'off'});
