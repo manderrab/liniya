@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-accounts="on">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <script defer src="/voice-codec.js"></script>
-<script defer src="/app.js?v=3"></script>
+<script defer src="/app.js?v=4"></script>
 <style>
 :root{--bg:#07050f;--ink:#ece8ff;--mut:#8d86a8;--pur:#8b6cff;--pur2:#b9a4ff;--glass:rgba(255,255,255,.045);--bd:rgba(150,120,255,.2);--red:#e0284f;--grn:#38d97a;font-family:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -213,6 +213,9 @@ dialog button{width:100%;margin-top:12px}
 #cameraBtn[aria-pressed=true] .rb{background:#6947d6;border-color:#ad96ff}
 #cameraBtn[aria-pressed=true] path{display:none}
 @media(max-width:600px){#room .bar{gap:2px}#cameras:not(:empty)~.bar{position:sticky;bottom:0;z-index:3;padding:12px 0 max(6px,env(safe-area-inset-bottom));background:#0e0b20f5;border-radius:20px}.ctl{font-size:11px;min-width:0;width:20%;padding:0}.camTile{flex-basis:44%}.camTile :is(video,img){height:18dvh}.camTile:only-child video{height:27dvh}.camTile .action{font-size:12px;padding:5px 9px}}
+@media(max-width:540px){.top:has(#profileBtn:not(.hidden)){flex-wrap:wrap;gap:6px}.top #profileBtn,.top #helpBtn{padding:9px;font-size:12px}.top #helpBtn svg{display:none}}
+#profileBtn{position:relative;margin-left:auto}
+#profileBtn.alert:after{content:'';position:absolute;right:0;top:0;width:10px;height:10px;background:#ff5379;border-radius:50%}
 </style>
 </head>
 <body>
@@ -232,6 +235,7 @@ dialog button{width:100%;margin-top:12px}
   <section id="lobby" class="lobby">
     <div class="top">
       <div class="brand"><svg><use href="#logo"/></svg>ЛИНИЯ</div>
+      <button id="profileBtn" class="help hidden">Чаты</button>
       <button id="helpBtn" class="help"><svg class="i"><use href="#question"/></svg>Как позвонить?</button>
     </div>
     <div class="hero">
@@ -321,6 +325,7 @@ dialog button{width:100%;margin-top:12px}
     </dialog>
     <dialog id="bigCam" aria-label="Видео"><video autoplay muted playsinline></video><button>Свернуть</button></dialog>
     <dialog id="viewer"><button aria-label="Закрыть фото">×</button><img alt="Фото из чата"></dialog>
+    <button id="friendBtn" class="secondary hidden" style="align-self:center;margin-top:8px">Пригласить друга</button>
     <div class="bar">
       <button class="ctl" id="muteBtn"><span class="rb"><svg class="i"><use href="#mic"/></svg></span><span id="muteTxt">Микрофон</span></button>
       <button class="ctl hidden" id="cameraBtn" aria-pressed="false" aria-label="Включить камеру"><span class="rb"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="3"/><polygon points="15,10 22,6 22,18 15,14"/><path d="M3 2L21 22"/></svg></span>Камера</button>

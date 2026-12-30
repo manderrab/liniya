@@ -1,0 +1,31 @@
+#social{width:min(510px,96vw);padding:0;max-height:92dvh;background:#131124;border:1px solid #494263;box-shadow:0 12px 64px #0008;color-scheme:dark;overflow:auto}
+#social *[hidden],#ring[hidden]{display:none!important}
+#social header,#social .row,#ring{display:flex;align-items:center;gap:8px}
+#social header{position:sticky;top:0;background:#1a1730;z-index:2;padding:14px 16px;border-bottom:1px solid #ffffff15}
+#social :is(h2,h3,p){margin:0}
+#social h2{flex:1;min-width:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#social h3{font-size:15px;margin-top:12px}
+#social :is(button,input),#ring{font:inherit;font-size:14px;border:1px solid #ffffff22;border-radius:14px;color:#faf8ff;padding:10px 12px;background:#28233e;min-height:44px;width:auto;margin:0}
+#social button:hover,#ring:hover{background:#403755}
+#social button:disabled{opacity:.55}
+#social .primary,#ring{background:#6944d8}
+#social .wide,#social input{flex:1;min-width:0}
+#social input{background:#0d0a1c;width:100%}
+#social section,#friendsList,#accountForm,#conversation{display:flex;flex-direction:column;gap:10px}
+#social section{padding:16px}
+#social small,#social p{font-size:13px;line-height:1.45;color:#c5bfdc}
+#social #socialNote{color:#ffd39e;text-align:center;padding:0 14px 10px}
+#social #socialNote:empty{display:none}
+#social .friend{display:flex;align-items:center;gap:10px;text-align:left;width:100%;overflow-wrap:anywhere}
+#social .friend b{display:grid;place-items:center;min-width:36px;height:36px;background:linear-gradient(145deg,#985bff,#4d358e);border-radius:50%}
+#social .friend span{flex:1}
+#social .friend em{color:#d7c3ff;font-style:normal}
+#social .inviteLine{background:#392964;border-radius:18px;padding:12px;flex-wrap:wrap}
+#messages{height:clamp(150px,43dvh,480px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:6px 0}
+#messages article{max-width:90%;align-self:flex-start;border-radius:17px 17px 17px 4px;background:#302b47;padding:10px 13px;white-space:pre-wrap;overflow-wrap:anywhere}
+#messages article.mine{align-self:flex-end;background:#5434a3;border-radius:17px 17px 4px 17px}
+#messages time{display:block;color:#ede8ffbf;font-size:11px;text-align:right}
+#messages :is(audio,img){width:100%;max-width:310px;display:block;border-radius:12px}
+#social #record.active{background:#ae2348}
+#ring{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;max-width:94vw;box-shadow:0 4px 32px #0009}
+@media(max-width:440px){#social section{padding:11px}#social :is(button,input){padding:9px}#social header{gap:6px;padding:10px}#social .row{gap:6px}}

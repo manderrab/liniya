@@ -11,12 +11,23 @@ const PORT = process.env.PORT || 3000;
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 
 const app = express();
+const accounts = require('./accounts');
+let accountDB;
+if (process.env.LINIYA_DATABASE_URL) {
+  const {Pool} = require('pg');
+  const pool = new Pool({connectionString:process.env.LINIYA_DATABASE_URL,max:5,connectionTimeoutMillis:10000});
+  pool.on('error',()=>console.error('Database connection interrupted'));
+  accountDB = accounts.database(pool);
+} else if (process.env.NODE_ENV === 'test' && !process.env.RENDER) {
+  accountDB = global.testAccounts;
+}
 // Compress only the static shell. No invitation URL, ICE credentials or room data in the cache.
 const fs = require('node:fs');
 const zlib = require('node:zlib');
 const publicDir = path.join(__dirname, 'public');
-for (const name of ['index.html','app.js','camera.js','voice-codec.js','voice-worklet.js']) {
-  const identity = fs.readFileSync(path.join(publicDir, name));
+for (const name of ['index.html','app.js','friends.js','friends.css','camera.js','voice-codec.js','voice-worklet.js']) {
+  let identity = fs.readFileSync(path.join(publicDir, name));
+  if (name==='index.html' && !accountDB) identity=Buffer.from(identity.toString().replace('data-accounts="on"','data-accounts="off"'));
   const variants = {
     identity, gzip:zlib.gzipSync(identity,{level:9}),
     br:zlib.brotliCompressSync(identity,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:6}})
@@ -27,7 +38,7 @@ for (const name of ['index.html','app.js','camera.js','voice-codec.js','voice-wo
     const coding = req.acceptsEncodings('br','gzip','identity');
     if (!coding) return res.sendStatus(406);
     if (coding !== 'identity') res.set('Content-Encoding',coding);
-    res.type(page ? 'html' : 'js');
+    res.type(page ? 'html' : name.endsWith('.css') ? 'css' : 'js');
     res.set('Cache-Control', page ? 'no-cache' : 'public, max-age=300');
     res.send(variants[coding]);
   });
@@ -97,6 +108,7 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 const rooms = new Map();
 
 const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+const friendReply = accounts(app,rooms,send,accountDB);
 const broadcast = (room, obj, exceptId) => {
   for (const [pid, p] of room.peers) if (pid !== exceptId) send(p.ws, obj);
 };
@@ -225,12 +237,15 @@ wss.on('connection', (ws) => {
       const hostChanged = wasHost || room.peers.size === 1 || !room.hostId;
       if (hostChanged) room.hostId = id;
 
-      send(ws, { type: 'joined', id, peers, avatar, hostId: room.hostId });
+      ws.proof=crypto.randomBytes(24).toString('hex');
+      send(ws, { type: 'joined', proof:ws.proof, id, peers, avatar, hostId: room.hostId });
       broadcast(room, { type: 'peer-joined', id, name, avatar, adpcm, muted }, id);
       if (hostChanged && room.peers.size > 1) broadcast(room, { type: 'host', id: room.hostId }, id);
 
       if (room.peers.size === MAX_PEOPLE) closeCode(room);
       if (room.peers.size === 1 && m.wantCode) issueCode(room);
+    } else if (m.type === 'friend-reply') {
+      friendReply(ws,m);
     } else if (m.type === 'manage-code' || m.type === 'wrapped-link') {
       const room = rooms.get(ws.roomId);
       if (!room || room.hostId !== ws.peerId) return;

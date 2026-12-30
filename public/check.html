@@ -33,7 +33,7 @@ async function check(id,label,path,marker){
   finally{clearTimeout(timeout);}
 }
 check('home','Главная','/','</html>');
-check('app','Программа звонка','/app.js?v=3','pagehide');
+check('app','Программа звонка','/app.js?v=4','pagehide');
 check('codec','Загрузка звука','/voice-codec.js','VoiceCodec');
 try{
   const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');

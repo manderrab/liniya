@@ -3,10 +3,16 @@
   "version": "1.0.0",
   "description": "Голосовой и видеозвонок до 3 человек в браузере (WebRTC)",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node test/startup.js && node test/codec.js && node test/playback.js && node test/call.js && node test/call.js --relay && node test/voice.js && node test/listen.js && node test/code.js && node test/video.js && node test/video.js --relay && node test/video.js --backup && node test/video.js --server" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/startup.js && node test/codec.js && node test/playback.js && node test/call.js && node test/call.js --relay && node test/voice.js && node test/listen.js && node test/code.js && node test/video.js && node test/video.js --relay && node test/video.js --backup && node test/video.js --server"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "express": "^4.19.2",
+    "pg": "^8.23.1",
     "ws": "^8.17.0"
   }
 }

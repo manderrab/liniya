@@ -91,14 +91,14 @@
       if (lookup === task) lookup = null;
     }
   };
-  async function wrapLink(m) {
+  async function wrapLink(m,friend=false) {
     const socket = ws;
-    if (hostId !== myId || !codeDeadline) return;
+    if (!friend && (hostId !== myId || !codeDeadline)) return;
     const key = await crypto.subtle.importKey('spki',decode(m.key),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
     const path = location.pathname + (voice ? location.hash : '');
     const box = await crypto.subtle.encrypt({name:'RSA-OAEP'},key,new TextEncoder().encode(path));
-    if (ws === socket && socket.readyState === 1 && codeDeadline)
-      socket.send(JSON.stringify({type:'wrapped-link',token:m.token,box:encode(new Uint8Array(box))}));
+    if (ws === socket && socket.readyState === 1 && (friend || codeDeadline))
+      socket.send(JSON.stringify({type:friend?'friend-reply':'wrapped-link',token:m.token,box:encode(new Uint8Array(box))}));
   }
   function showCode(m) {
     codeDeadline = m?.code ? Date.now()+m.ttl : 0;
@@ -615,6 +615,7 @@
 
   async function onMessage(m) {
     if (m.type === 'code') return showCode(m);
+    if (m.type === 'friend-wrap') return wrapLink(m,true).catch(()=>{});
     if (m.type === 'wrap-link') return wrapLink(m).catch(()=>{});
     if (m.type === 'full') { endCall('В этой комнате уже трое. Попросите создать новую.', true); }
     else if (m.type === 'error') { endCall('Неверная ссылка на комнату.', true); }
@@ -632,6 +633,8 @@
       }
       if (muted) ws.send(JSON.stringify({ type: 'mute', muted }));
       avatar = m.avatar; myId = m.id; hostId = m.hostId;
+      window.linCall={room:roomId,peer:myId,proof:m.proof};
+      window.dispatchEvent(new Event('lin-joined'));
       recoverAudio();
       cancelAnimationFrame(animation);
       animation = requestAnimationFrame(tick);
@@ -935,6 +938,8 @@
 
   function stopLocal() { if (localStream) localStream.getTracks().forEach((t) => t.stop()); }
   function endCall(message, isErr) {
+    window.linCall=null;
+    window.dispatchEvent(new Event('lin-ended'));
     camera?.reset();
     clearTimeout(retryMic);
     hiddenMic = null;
@@ -978,6 +983,11 @@
   window.addEventListener('pageshow', event => {
     if (event.persisted && myId) location.reload();
   });
+  if(document.documentElement.dataset.accounts==='on'){
+    const script=document.createElement('script');
+    script.src='/friends.js?v=1';
+    document.head.append(script);
+  }
   clearTimeout(window.loadingNotice);
   $('boot').remove();
   $('goBtn').disabled = $('listenBtn').disabled = $('codeBtn').disabled = false;
