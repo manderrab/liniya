@@ -9,7 +9,7 @@ async function run() {
   let browser;
   try {
     await once(server.stdout,'data');
-    for (const path of ['/','/r/voice-room','/app.js?v=4','/voice-codec.js']) {
+    for (const path of ['/','/r/voice-room','/app.js?v=5','/voice-codec.js']) {
       const plain = await (await fetch(root+path,{headers:{'accept-encoding':'identity'}})).text();
       for (const encoding of ['gzip','br']) {
         const res = await fetch(root+path,{headers:{'accept-encoding':encoding}});

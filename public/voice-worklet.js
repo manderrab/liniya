@@ -45,8 +45,12 @@ class VoicePlayback extends AudioWorkletProcessor {
       for (let i = 0; i < data.length; i++) this.ring[this.write++ % this.ring.length] = data[i];
       // A stalled tab can deliver a whole second at once. Prefer current audio
       // over playing that backlog or discarding the newest syllables.
-      if (this.write - this.read > 4480) {
+      // Allow a delayed batch to refill the adaptive buffer without
+      // dropping its first syllables. Bound latency after a long freeze.
+      if (this.write - this.read > 7680) {
         this.read = this.write - 1920;
+        this.trimBurst = true;
+        this.prime = 1920;
         this.phase = 0;
         this.fade = 0;
       }
@@ -54,19 +58,35 @@ class VoicePlayback extends AudioWorkletProcessor {
   }
   reset() {
     this.read = this.write = this.phase = this.fade = this.last = 0;
-    this.playing = false;
+    this.playing = this.trimBurst = false;
+    this.starved = 0;
     this.prime = 1920;
   }
   process(inputs, outputs) {
     if (!this.live) return false;
     const out = outputs[0][0], ring = this.ring;
-    if (!this.playing && this.write - this.read >= this.prime) this.playing = true;
+    if (this.trimBurst) {
+      this.read = this.write - 1920;
+      this.trimBurst = false;
+    }
+    if (!this.playing && this.write - this.read >= this.prime) {
+      this.playing = true;
+      this.starved = 0;
+    }
     for (let i = 0; i < out.length; i++) {
       if (!this.playing || this.read >= this.write) {
         if (this.playing) {
           this.playing = false;
           this.fade = 0;
-          this.prime = 2560;
+          this.starved = 1;
+          this.prime = Math.min(5120, this.prime + 640);
+        }
+        // Measure the arrival gap only while waiting for the first
+        // packet. A 240 ms stall needs eight frames including headroom.
+        if (this.starved && this.read >= this.write) {
+          this.starved++;
+          const gapFrames = Math.floor(this.starved * 25 / sampleRate);
+          this.prime = Math.min(5120, Math.max(this.prime, (gapFrames + 4) * 640));
         }
         this.last *= 0.95;
         out[i] = Math.abs(this.last) < 1e-7 ? 0 : this.last;

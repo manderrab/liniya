@@ -514,7 +514,7 @@
   async function startVoice() {
     const raw = decode(location.hash.slice(1).replaceAll('-', '+').replaceAll('_', '/'));
     voiceKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-    await audioCtx.audioWorklet.addModule('/voice-worklet.js?v=2');
+    await audioCtx.audioWorklet.addModule('/voice-worklet.js?v=3');
     if (!listening) bindCapture();
   }
   function bindCapture() {
